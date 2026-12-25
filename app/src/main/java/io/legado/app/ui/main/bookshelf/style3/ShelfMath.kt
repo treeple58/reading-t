@@ -8,7 +8,10 @@ internal data class SpineSpec(
     val widthPx: Int,
     val heightPx: Int,
     val rotationDeg: Float,
-    val key: String
+    val key: String,
+    val selected: Boolean = false,
+    val leadingBookend: Boolean = false,
+    val leadingGapPx: Int = 0
 )
 
 internal object ShelfMetrics {
@@ -17,7 +20,12 @@ internal object ShelfMetrics {
     const val SPINE_HEIGHT_JITTER_DP = 4
     const val SPINE_MIN_WIDTH_DP = 36
     const val SPINE_MAX_WIDTH_DP = 56
+    const val CUSTOM_SPINE_WIDTH_DP = 44
     const val SPINE_GAP_DP = 2
+    const val GROUP_GAP_DP = 18
+    const val BOOKEND_WIDTH_DP = 12
+    const val BOOKEND_HEIGHT_RATIO = 0.5f
+    const val GROUP_LEAN_DEGREES = -6f
     const val ROW_HEIGHT_DP = 194
     const val BOARD_HEIGHT_DP = 12
     const val BOARD_SHADOW_DP = 16

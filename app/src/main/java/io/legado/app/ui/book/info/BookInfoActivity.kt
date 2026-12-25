@@ -39,6 +39,7 @@ import io.legado.app.lib.dialogs.selector
 import io.legado.app.model.remote.RemoteBookWebDav
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.audio.AudioPlayActivity
+import io.legado.app.ui.book.art.BookArtEditActivity
 import io.legado.app.ui.book.changecover.ChangeCoverDialog
 import io.legado.app.ui.book.changesource.ChangeBookSourceDialog
 import io.legado.app.ui.book.group.GroupSelectDialog
@@ -108,6 +109,13 @@ class BookInfoActivity :
             viewModel.upEditBook()
         }
     }
+    private val artEditResult = registerForActivityResult(
+        StartActivityContract(BookArtEditActivity::class.java)
+    ) {
+        if (it.resultCode == RESULT_OK) {
+            viewModel.reloadCurrentBook()
+        }
+    }
     private val editSourceResult = registerForActivityResult(
         StartActivityContract(BookSourceEditActivity::class.java)
     ) {
@@ -145,7 +153,7 @@ class BookInfoActivity :
         binding.refreshLayout.setColorSchemeColors(palette.accent)
         binding.refreshLayout.setProgressBackgroundColorSchemeColor(palette.surfaceRaised)
         binding.flAction.setBackgroundColor(palette.background)
-        binding.flAction.applyNavigationBarPadding()
+        binding.flAction.applyNavigationBarPadding(true)
         binding.flAction.translationY = 12f * resources.displayMetrics.density
         configureActionButtons()
         infoAdapter = BookInfoAdapter(palette, this).also {
@@ -244,6 +252,16 @@ class BookInfoActivity :
                     val bookJson = GSON.toJson(it)
                     val shareStr = "${it.bookUrl}#$bookJson"
                     shareWithQr(shareStr, it.name)
+                }
+            }
+
+            R.id.menu_custom_art -> {
+                viewModel.getBook()?.let { book ->
+                    artEditResult.launch {
+                        putExtra("bookUrl", book.bookUrl)
+                        putExtra("name", book.name)
+                        putExtra("author", book.author)
+                    }
                 }
             }
 

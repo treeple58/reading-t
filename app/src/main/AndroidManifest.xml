@@ -156,6 +156,14 @@
         <activity
             android:name=".ui.book.info.edit.BookInfoEditActivity"
             android:launchMode="singleTask" />
+        <!-- 自定义封面和书脊 -->
+        <activity
+            android:name=".ui.book.art.BookArtEditActivity"
+            android:launchMode="singleTop" />
+        <!-- uCrop 裁切界面 -->
+        <activity
+            android:name="com.yalantis.ucrop.UCropActivity"
+            android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
         <!-- 音频播放界面 -->
         <activity
             android:name="io.legado.app.ui.book.audio.AudioPlayActivity"

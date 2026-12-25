@@ -41,7 +41,7 @@
         android:paddingStart="18dp"
         android:paddingTop="11dp"
         android:paddingEnd="18dp"
-        android:paddingBottom="11dp"
+        android:paddingBottom="23dp"
         app:layout_constraintBottom_toBottomOf="parent">
 
         <androidx.appcompat.widget.AppCompatTextView

@@ -1255,4 +1255,19 @@
     <string name="book_info_toc_loading">Reading chapters…</string>
     <string name="book_info_toc_empty">No chapters available.</string>
     <string name="book_info_toc_web_file">Download the file to load its chapters.</string>
+    <string name="book_custom_art">Customize spine &amp; cover</string>
+    <string name="book_art_title">Customize spine &amp; cover</string>
+    <string name="book_art_cover_label">Cover</string>
+    <string name="book_art_spine_label">Spine</string>
+    <string name="book_art_pick_cover">Choose cover image</string>
+    <string name="book_art_pick_spine">Choose spine image</string>
+    <string name="book_art_reset_cover">Restore default cover</string>
+    <string name="book_art_reset_spine">Restore default spine</string>
+    <string name="book_art_crop_cover">Crop cover</string>
+    <string name="book_art_crop_spine">Crop spine</string>
+    <string name="book_art_spine_tip">The spine title is added automatically. You can send the cover to Doubao with the prompt “请为这个封面设计一个1:3.5的书脊，不要包含书名。” and save the result without a watermark.</string>
+    <string name="book_art_not_found">Book not found.</string>
+    <string name="book_art_crop_failed">Could not crop the image.</string>
+    <string name="book_art_save_failed">Save failed: %1$s</string>
+    <string name="shelf_selected_count">%1$d selected</string>
 </resources>

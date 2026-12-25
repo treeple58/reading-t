@@ -98,6 +98,14 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
+    fun reloadCurrentBook() {
+        execute {
+            bookData.value?.bookUrl?.let { bookUrl ->
+                appDb.bookDao.getBook(bookUrl)?.let { upBook(it) }
+            }
+        }
+    }
+
     private fun upBook(book: Book) {
         execute {
             bookData.postValue(book)

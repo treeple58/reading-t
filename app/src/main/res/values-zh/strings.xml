@@ -1253,4 +1253,19 @@
     <string name="book_info_toc_loading">正在读取目录…</string>
     <string name="book_info_toc_empty">暂无目录内容</string>
     <string name="book_info_toc_web_file">下载文件后自动读取目录</string>
+    <string name="book_custom_art">自定义书脊和封面</string>
+    <string name="book_art_title">自定义书脊和封面</string>
+    <string name="book_art_cover_label">封面</string>
+    <string name="book_art_spine_label">书脊</string>
+    <string name="book_art_pick_cover">选择封面图片</string>
+    <string name="book_art_pick_spine">选择书脊图片</string>
+    <string name="book_art_reset_cover">恢复默认封面</string>
+    <string name="book_art_reset_spine">恢复默认书脊</string>
+    <string name="book_art_crop_cover">裁切封面</string>
+    <string name="book_art_crop_spine">裁切书脊</string>
+    <string name="book_art_spine_tip">书脊自动添加文字，可以将封面发给豆包并使用“请为这个封面设计一个1:3.5的书脊，不要包含书名。”然后无水印保存。</string>
+    <string name="book_art_not_found">未找到书籍</string>
+    <string name="book_art_crop_failed">图片裁切失败</string>
+    <string name="book_art_save_failed">保存失败：%1$s</string>
+    <string name="shelf_selected_count">已选 %1$d 本</string>
 </resources>

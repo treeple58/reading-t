@@ -35,10 +35,17 @@ import kotlinx.coroutines.launch
 class GroupSelectDialog() : BaseDialogFragment(R.layout.dialog_book_group_picker),
     Toolbar.OnMenuItemClickListener {
 
-    constructor(groupId: Long, requestCode: Int = -1) : this() {
+    constructor(
+        groupId: Long,
+        requestCode: Int = -1,
+        singleSelect: Boolean = false,
+        onlyVisible: Boolean = false
+    ) : this() {
         arguments = Bundle().apply {
             putLong("groupId", groupId)
             putInt("requestCode", requestCode)
+            putBoolean("singleSelect", singleSelect)
+            putBoolean("onlyVisible", onlyVisible)
         }
     }
 
@@ -46,8 +53,10 @@ class GroupSelectDialog() : BaseDialogFragment(R.layout.dialog_book_group_picker
     private var requestCode: Int = -1
     private val viewModel: GroupViewModel by viewModels()
     private val adapter by lazy { GroupAdapter(requireContext()) }
-    private val callBack get() = (activity as? CallBack)
+    private val callBack get() = (parentFragment as? CallBack) ?: (activity as? CallBack)
     private var groupId: Long = 0
+    private var singleSelect = false
+    private var onlyVisible = false
 
     override fun onStart() {
         super.onStart()
@@ -59,6 +68,8 @@ class GroupSelectDialog() : BaseDialogFragment(R.layout.dialog_book_group_picker
         arguments?.let {
             groupId = it.getLong("groupId")
             requestCode = it.getInt("requestCode", -1)
+            singleSelect = it.getBoolean("singleSelect", false)
+            onlyVisible = it.getBoolean("onlyVisible", false)
         }
         initView()
         initData()
@@ -87,8 +98,8 @@ class GroupSelectDialog() : BaseDialogFragment(R.layout.dialog_book_group_picker
 
     private fun initData() {
         lifecycleScope.launch {
-            appDb.bookGroupDao.flowSelect().conflate().collect {
-                adapter.setItems(it)
+            appDb.bookGroupDao.flowSelect().conflate().collect { groups ->
+                adapter.setItems(if (onlyVisible) groups.filter { it.show } else groups)
             }
         }
     }
@@ -129,10 +140,21 @@ class GroupSelectDialog() : BaseDialogFragment(R.layout.dialog_book_group_picker
             binding.run {
                 cbGroup.setOnUserCheckedChangeListener { isChecked ->
                     getItem(holder.layoutPosition)?.let {
-                        groupId = if (isChecked) {
-                            groupId + it.groupId
+                        if (singleSelect) {
+                            groupId = if (isChecked) {
+                                it.groupId
+                            } else if (groupId == it.groupId) {
+                                0
+                            } else {
+                                groupId
+                            }
+                            notifyDataSetChanged()
                         } else {
-                            groupId - it.groupId
+                            groupId = if (isChecked) {
+                                groupId + it.groupId
+                            } else {
+                                groupId - it.groupId
+                            }
                         }
                     }
                 }

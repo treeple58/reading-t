@@ -11,11 +11,13 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.book.isLocal
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.http.decompressed
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.okHttpClient
 import io.legado.app.help.http.text
+import io.legado.app.model.localBook.LocalBook
 import io.legado.app.model.webBook.WebBook
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
@@ -182,6 +184,30 @@ class BookshelfViewModel(application: Application) : BaseViewModel(application) 
             it.printOnDebug()
         }.onFinally {
             context.toastOnUi(R.string.success)
+        }
+    }
+
+    fun updateBookGroup(books: List<Book>, groupId: Long) {
+        execute {
+            books.forEach { book ->
+                appDb.bookDao.getBook(book.bookUrl)?.let { latest ->
+                    latest.group = groupId
+                    appDb.bookDao.update(latest)
+                }
+            }
+        }.onError {
+            context.toastOnUi(it.localizedMessage ?: "改分组失败")
+        }
+    }
+
+    fun deleteBooks(books: List<Book>, deleteOriginal: Boolean) {
+        execute {
+            books.forEach { book ->
+                if (book.isLocal) {
+                    LocalBook.deleteBook(book, deleteOriginal)
+                }
+                book.delete()
+            }
         }
     }
 

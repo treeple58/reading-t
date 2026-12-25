@@ -12,6 +12,7 @@ import io.legado.app.constant.AppPattern
 import io.legado.app.constant.BookType
 import io.legado.app.constant.PageAnim
 import io.legado.app.data.appDb
+import io.legado.app.help.book.BookArtFiles
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.getFolderNameNoCache
@@ -63,6 +64,8 @@ data class Book(
     var coverUrl: String? = null,
     // 封面Url(用户修改)
     var customCoverUrl: String? = null,
+    // 书脊图片路径(用户修改)
+    var customSpineUrl: String? = null,
     // 简介内容(书源获取)
     var intro: String? = null,
     // 简介内容(用户修改)
@@ -350,6 +353,7 @@ data class Book(
         newBook.group = group
         newBook.order = order
         newBook.customCoverUrl = customCoverUrl
+        newBook.customSpineUrl = customSpineUrl
         newBook.customIntro = customIntro
         newBook.customTag = customTag
         newBook.canUpdate = canUpdate
@@ -376,6 +380,7 @@ data class Book(
         if (ReadBook.book?.bookUrl == bookUrl) {
             ReadBook.book = null
         }
+        BookArtFiles.deleteForBook(this)
         appDb.bookDao.delete(this)
     }
 

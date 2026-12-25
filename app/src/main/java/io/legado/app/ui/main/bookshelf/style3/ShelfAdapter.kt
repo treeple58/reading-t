@@ -28,7 +28,8 @@ internal data class ShelfRowItem(val specs: List<SpineSpec>) : ShelfItem
 internal class ShelfAdapter(
     private val onSpineClick: (Book) -> Unit,
     private val onContinueClick: (Book) -> Unit,
-    private val onLongClick: (Book) -> Unit,
+    private val onSpineLongClick: (Book) -> Unit,
+    private val onHeroLongClick: (Book) -> Unit,
     private val loadCover: (CoverImageView, Book) -> Unit
 ) : ListAdapter<ShelfItem, RecyclerView.ViewHolder>(diffCallback) {
 
@@ -121,7 +122,7 @@ internal class ShelfAdapter(
 
             binding.root.setOnClickListener { onContinueClick(book) }
             binding.root.setOnLongClickListener {
-                onLongClick(book)
+                onHeroLongClick(book)
                 true
             }
             binding.btnContinue.setOnClickListener { onContinueClick(book) }
@@ -137,7 +138,7 @@ internal class ShelfAdapter(
                 palette = ShelfPalettes.current(),
                 showUnread = AppConfig.showUnread,
                 onClick = onSpineClick,
-                onLongClick = onLongClick
+                onLongClick = onSpineLongClick
             )
         }
     }
@@ -174,6 +175,9 @@ internal class ShelfAdapter(
                                 a.widthPx == b.widthPx &&
                                     a.heightPx == b.heightPx &&
                                     a.rotationDeg == b.rotationDeg &&
+                                    a.selected == b.selected &&
+                                    a.leadingBookend == b.leadingBookend &&
+                                    a.leadingGapPx == b.leadingGapPx &&
                                     sameSpineContent(a.book, b.book)
                             }
                     }
@@ -201,6 +205,7 @@ internal class ShelfAdapter(
                 a.author == b.author &&
                 a.origin == b.origin &&
                 a.getDisplayCover() == b.getDisplayCover() &&
+                a.customSpineUrl == b.customSpineUrl &&
                 a.getUnreadChapterNum() == b.getUnreadChapterNum()
         }
     }
