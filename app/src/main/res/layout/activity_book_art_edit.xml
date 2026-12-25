@@ -54,22 +54,22 @@
 
             </FrameLayout>
 
-            <com.google.android.material.button.MaterialButton
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btn_pick_cover"
-                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:text="@string/book_art_pick_cover"
-                app:cornerRadius="10dp" />
+                android:textAllCaps="false" />
 
-            <com.google.android.material.button.MaterialButton
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btn_reset_cover"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="?attr/borderlessButtonStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="@string/book_art_reset_cover" />
+                android:text="@string/book_art_reset_cover"
+                android:textAllCaps="false" />
 
             <View
                 android:layout_width="match_parent"
@@ -95,22 +95,22 @@
                 android:layout_gravity="center_horizontal"
                 tools:background="#333333" />
 
-            <com.google.android.material.button.MaterialButton
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btn_pick_spine"
-                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:text="@string/book_art_pick_spine"
-                app:cornerRadius="10dp" />
+                android:textAllCaps="false" />
 
-            <com.google.android.material.button.MaterialButton
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btn_reset_spine"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="?attr/borderlessButtonStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="@string/book_art_reset_spine" />
+                android:text="@string/book_art_reset_spine"
+                android:textAllCaps="false" />
 
             <TextView
                 android:id="@+id/tv_spine_tip"
