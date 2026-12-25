@@ -3,20 +3,20 @@ package io.legado.app.ui.book.info
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
-import android.view.MotionEvent
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.view.children
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.BookType
-import io.legado.app.constant.Theme
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
@@ -36,11 +36,6 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.backgroundColor
-import io.legado.app.lib.theme.bottomBackground
-import io.legado.app.lib.theme.getPrimaryTextColor
-import io.legado.app.model.BookCover
 import io.legado.app.model.remote.RemoteBookWebDav
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.audio.AudioPlayActivity
@@ -53,59 +48,38 @@ import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.read.ReadBookActivity.Companion.RESULT_DELETED
 import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
-import io.legado.app.ui.book.toc.TocActivityResult
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
+import io.legado.app.ui.widget.image.CoverImageView
 import io.legado.app.ui.widget.dialog.PhotoDialog
 import io.legado.app.ui.widget.dialog.VariableDialog
 import io.legado.app.ui.widget.dialog.WaitDialog
-import io.legado.app.utils.ColorUtils
-import io.legado.app.utils.ConvertUtils
-import io.legado.app.utils.FileDoc
 import io.legado.app.utils.GSON
 import io.legado.app.utils.StartActivityContract
 import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.dpToPx
-import io.legado.app.utils.gone
 import io.legado.app.utils.longToastOnUi
 import io.legado.app.utils.openFileUri
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.shareWithQr
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
+import io.legado.app.utils.splitNotBlank
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
-import io.legado.app.utils.visible
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 class BookInfoActivity :
-    VMBaseActivity<ActivityBookInfoBinding, BookInfoViewModel>(toolBarTheme = Theme.Dark),
+    VMBaseActivity<ActivityBookInfoBinding, BookInfoViewModel>(),
     GroupSelectDialog.CallBack,
     ChangeBookSourceDialog.CallBack,
     ChangeCoverDialog.CallBack,
-    VariableDialog.Callback {
-
-    private val tocActivityResult = registerForActivityResult(TocActivityResult()) {
-        it?.let {
-            viewModel.getBook(false)?.let { book ->
-                lifecycleScope.launch {
-                    withContext(IO) {
-                        book.durChapterIndex = it.first
-                        book.durChapterPos = it.second
-                        chapterChanged = it.third
-                        appDb.bookDao.update(book)
-                    }
-                    startReadActivity(book)
-                }
-            }
-        } ?: let {
-            if (!viewModel.inBookshelf) {
-                viewModel.delBook()
-            }
-        }
-    }
+    VariableDialog.Callback,
+    BookInfoAdapter.Callback {
     private val localBookTreeSelect = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { treeUri ->
             AppConfig.defaultBookTreeUri = treeUri.toString()
@@ -149,6 +123,13 @@ class BookInfoActivity :
     private val waitDialog by lazy { WaitDialog(this) }
     private var editMenuItem: MenuItem? = null
     private var detailEntered = false
+    private val palette by lazy { BookInfoPalettes.current() }
+    private var infoAdapter: BookInfoAdapter? = null
+    private var chapters: List<BookChapter> = emptyList()
+    private var tocLoading = true
+    private var tocError: String? = null
+    private var ascending = true
+    private val collapsedVolumes = mutableSetOf<Int>()
     private val book get() = viewModel.getBook(false)
 
     override val binding by viewBinding(ActivityBookInfoBinding::inflate)
@@ -156,25 +137,68 @@ class BookInfoActivity :
 
     @SuppressLint("PrivateResource")
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.setBackgroundResource(R.color.transparent)
-        binding.refreshLayout?.setColorSchemeColors(accentColor)
-        binding.arcView.setBgColor(backgroundColor)
-        binding.llInfo.setBackgroundColor(backgroundColor)
-        binding.flAction.setBackgroundColor(bottomBackground)
+        binding.root.setBackgroundColor(palette.background)
+        binding.titleBar.setBackgroundColor(palette.background)
+        binding.titleBar.setTitleTextColor(palette.primary)
+        binding.titleBar.setColorFilter(palette.primary)
+        setupCenteredTitle()
+        binding.refreshLayout.setColorSchemeColors(palette.accent)
+        binding.refreshLayout.setProgressBackgroundColorSchemeColor(palette.surfaceRaised)
+        binding.flAction.setBackgroundColor(palette.background)
         binding.flAction.applyNavigationBarPadding()
-        val density = resources.displayMetrics.density
-        binding.llInfo.translationY = 16f * density
-        binding.flAction.translationY = 12f * density
-        binding.tvShelf.setTextColor(getPrimaryTextColor(ColorUtils.isColorLight(bottomBackground)))
-        binding.tvToc.text = getString(R.string.toc_s, getString(R.string.loading))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
-            binding.tvIntro.revealOnFocusHint = false
+        binding.flAction.translationY = 12f * resources.displayMetrics.density
+        configureActionButtons()
+        infoAdapter = BookInfoAdapter(palette, this).also {
+            binding.rvContent.layoutManager = LinearLayoutManager(this)
+            binding.rvContent.adapter = it
+            binding.rvContent.addItemDecoration(BookInfoDividerDecoration(this, palette))
+        }
+        binding.refreshLayout.setOnRefreshListener {
+            binding.refreshLayout.isRefreshing = false
+            refreshBook()
         }
         viewModel.bookData.observe(this) { showBook(it) }
-        viewModel.chapterListData.observe(this) { upLoading(false, it) }
+        viewModel.chapterListData.observe(this) {
+            chapters = it
+            tocLoading = false
+            tocError = null
+            rebuildContent()
+        }
+        viewModel.chapterListLoading.observe(this) {
+            tocLoading = it
+            if (it) tocError = null
+            rebuildContent()
+        }
+        viewModel.chapterListError.observe(this) {
+            tocError = it
+            rebuildContent()
+        }
         viewModel.waitDialogData.observe(this) { upWaitDialogStatus(it) }
         viewModel.initData(intent)
-        initViewEvent()
+        binding.tvRead.setOnClickListener {
+            viewModel.getBook()?.let { book ->
+                if (book.isWebFile) {
+                    showWebFileDownloadAlert {
+                        readBook(it)
+                    }
+                } else {
+                    readBook(book)
+                }
+            }
+        }
+        binding.tvShelf.setOnClickListener {
+            viewModel.getBook()?.let { book ->
+                if (viewModel.inBookshelf) {
+                    deleteBook()
+                } else if (book.isWebFile) {
+                    showWebFileDownloadAlert()
+                } else {
+                    viewModel.addToBookshelf {
+                        upTvBookshelf()
+                    }
+                }
+            }
+        }
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
@@ -260,7 +284,9 @@ class BookInfoActivity :
             R.id.menu_clear_cache -> viewModel.clearCache()
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
             R.id.menu_split_long_chapter -> {
-                upLoading(true)
+                tocLoading = true
+                tocError = null
+                rebuildContent()
                 viewModel.getBook()?.let {
                     it.setSplitLongChapter(!item.isChecked)
                     viewModel.loadBookInfo(it, false)
@@ -296,19 +322,10 @@ class BookInfoActivity :
         }
     }
 
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (ev.action == MotionEvent.ACTION_DOWN) {
-            currentFocus?.let {
-                if (it === binding.tvIntro && binding.tvIntro.hasSelection()) {
-                    it.clearFocus()
-                }
-            }
-        }
-        return super.dispatchTouchEvent(ev)
-    }
-
     private fun refreshBook() {
-        upLoading(true)
+        tocLoading = true
+        tocError = null
+        rebuildContent()
         viewModel.getBook()?.let {
             viewModel.refreshBook(it)
         }
@@ -336,212 +353,305 @@ class BookInfoActivity :
         }
     }
 
-    private fun showBook(book: Book) = binding.run {
-        showCover(book)
-        tvName.text = book.name
-        tvAuthor.text = getString(R.string.author_show, book.getRealAuthor())
-        tvOrigin.text = getString(R.string.origin_show, book.originName)
-        tvLasted.text = getString(R.string.lasted_show, book.latestChapterTitle)
-        tvIntro.text = book.getDisplayIntro()
-        llToc?.visible(!book.isWebFile)
+    private fun setupCenteredTitle() {
+        val toolbar = binding.titleBar.toolbar
+        val titleText = binding.titleBar.title?.toString() ?: return
+        val centerTitle = {
+            val titleView = toolbar.children.firstOrNull {
+                it is TextView && it.text?.toString() == titleText
+            } as? TextView
+            if (titleView != null) {
+                titleView.translationX =
+                    (toolbar.width - titleView.width) / 2f - titleView.left
+            }
+        }
+        toolbar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> centerTitle() }
+        toolbar.post { centerTitle() }
+    }
+
+    private fun configureActionButtons() {
+        binding.tvShelf.setTextColor(palette.primary)
+        binding.tvShelf.background = pressedBackground(
+            this, palette.surface, palette.pressed, 14f, palette.divider
+        )
+        binding.tvRead.setTextColor(palette.accent)
+        binding.tvRead.background = pressedBackground(
+            this,
+            androidx.core.graphics.ColorUtils.setAlphaComponent(palette.accent, 38),
+            androidx.core.graphics.ColorUtils.setAlphaComponent(palette.accent, 72),
+            14f,
+            palette.accent,
+        )
+    }
+
+    private fun showBook(book: Book) {
         upTvBookshelf()
-        upKinds(book)
-        upGroup(book.group)
+        rebuildContent()
         if (!detailEntered) {
             detailEntered = true
-            playDetailEntrance()
-        }
-    }
-
-    private fun playDetailEntrance() = binding.run {
-        val interpolator = android.view.animation.DecelerateInterpolator()
-        llInfo.animate()
-            .translationY(0f)
-            .setDuration(320L)
-            .setInterpolator(interpolator)
-            .start()
-        flAction.animate()
-            .translationY(0f)
-            .setDuration(260L)
-            .setStartDelay(60L)
-            .setInterpolator(interpolator)
-            .start()
-    }
-
-    private fun upKinds(book: Book) = binding.run {
-        lifecycleScope.launch {
-            var kinds = book.getKindList()
-            if (book.isLocal) {
-                withContext(IO) {
-                    val size = FileDoc.fromFile(book.bookUrl).size
-                    if (size > 0) {
-                        kinds = kinds.toMutableList()
-                        kinds.add(ConvertUtils.formatFileSize(size))
-                    }
-                }
-            }
-            if (kinds.isEmpty()) {
-                lbKind.gone()
-            } else {
-                lbKind.visible()
-                lbKind.setLabels(kinds)
-            }
-        }
-    }
-
-    private fun showCover(book: Book) {
-        binding.ivCover.load(book.getDisplayCover(), book.name, book.author, false, book.origin) {
-            if (!AppConfig.isEInkMode) {
-                BookCover.loadBlur(this, book.getDisplayCover(), false, book.origin)
-                    .into(binding.bgBook)
-            }
-        }
-    }
-
-    private fun upLoading(isLoading: Boolean, chapterList: List<BookChapter>? = null) {
-        when {
-            isLoading -> {
-                binding.tvToc.text = getString(R.string.toc_s, getString(R.string.loading))
-            }
-
-            chapterList.isNullOrEmpty() -> {
-                binding.tvToc.text = getString(
-                    R.string.toc_s,
-                    getString(R.string.error_load_toc)
-                )
-            }
-
-            else -> {
-                book?.let {
-                    binding.tvToc.text = getString(R.string.toc_s, it.durChapterTitle)
-                    binding.tvLasted.text = getString(R.string.lasted_show, it.latestChapterTitle)
-                }
-            }
+            binding.flAction.animate()
+                .translationY(0f)
+                .setDuration(260L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                .start()
         }
     }
 
     private fun upTvBookshelf() {
-        if (viewModel.inBookshelf) {
-            binding.tvShelf.text = getString(R.string.remove_from_bookshelf)
-        } else {
-            binding.tvShelf.text = getString(R.string.add_to_bookshelf)
-        }
+        binding.tvShelf.text = getString(
+            if (viewModel.inBookshelf) R.string.remove_from_bookshelf
+            else R.string.add_to_bookshelf
+        )
         editMenuItem?.isVisible = viewModel.inBookshelf
+        rebuildContent()
     }
 
-    private fun upGroup(groupId: Long) {
-        viewModel.loadGroup(groupId) {
-            if (it.isNullOrEmpty()) {
-                binding.tvGroup.text = if (book?.isLocal == true) {
-                    getString(R.string.group_s, getString(R.string.local_no_group))
-                } else {
-                    getString(R.string.group_s, getString(R.string.no_group))
-                }
+    private fun rebuildContent() {
+        val currentBook = viewModel.getBook(false) ?: return
+        val hasStarted = hasStarted(currentBook)
+        val chapterPercent = chapterProgress(currentBook)
+        val tocVolumeCount = chapters.count { it.isVolume }
+        val tocChapterCount = chapters.count { !it.isVolume }
+        val tocCount = tocChapterCount
+        val tocCountLabel = when {
+            currentBook.isWebFile -> getString(R.string.book_info_toc_web_file)
+            tocLoading && chapters.isEmpty() -> getString(R.string.book_info_toc_loading)
+            tocVolumeCount > 0 -> getString(
+                R.string.book_info_toc_count,
+                tocVolumeCount,
+                tocChapterCount
+            )
+
+            else -> getString(R.string.book_info_toc_count_no_volume, tocChapterCount)
+        }
+        val progressTitle = if (hasStarted) {
+            val title = currentBook.durChapterTitle
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: chapters.firstOrNull { it.index == currentBook.durChapterIndex }?.title
+            if (title.isNullOrBlank()) {
+                getString(R.string.book_info_progress_unread)
             } else {
-                binding.tvGroup.text = getString(R.string.group_s, it)
+                getString(R.string.book_info_progress_read_to, title)
+            }
+        } else {
+            getString(R.string.book_info_progress_unread)
+        }
+        val statusParts = LinkedHashSet<String>()
+        currentBook.kind
+            ?.splitNotBlank(",", "\n")
+            ?.forEach { if (it.isNotBlank()) statusParts.add(it) }
+        if (currentBook.isLocal) {
+            statusParts.add(getString(R.string.book_info_status_local))
+        } else {
+            statusParts.add(getString(R.string.book_info_status_online))
+            currentBook.originName.trim().takeIf { it.isNotEmpty() }?.let(statusParts::add)
+        }
+
+        val items = mutableListOf<BookInfoItem>()
+        items += BookInfoHeaderItem(
+            book = currentBook,
+            status = statusParts.joinToString(" · "),
+            progressLabel = progressTitle,
+            chapterProgress = chapterPercent,
+            tocCount = tocCount,
+            tocCountLabel = tocCountLabel,
+            ascending = ascending,
+            directoryAvailable = !currentBook.isWebFile,
+        )
+
+        if (!currentBook.isWebFile) {
+            when {
+                tocLoading && chapters.isEmpty() -> items += BookInfoStateItem(
+                    BookInfoState.LOADING,
+                    getString(R.string.book_info_toc_loading)
+                )
+
+                tocError != null && chapters.isEmpty() -> items += BookInfoStateItem(
+                    BookInfoState.ERROR,
+                    getString(R.string.error_get_chapter_list)
+                )
+
+                chapters.isEmpty() -> items += BookInfoStateItem(
+                    BookInfoState.EMPTY,
+                    getString(R.string.book_info_toc_empty)
+                )
+
+                else -> appendTocItems(items, currentBook, hasStarted)
+            }
+        }
+        infoAdapter?.submitList(items.toList())
+    }
+
+    private fun appendTocItems(
+        items: MutableList<BookInfoItem>,
+        book: Book,
+        hasStarted: Boolean,
+    ) {
+        val groups = buildTocGroups()
+        val orderedGroups = if (ascending) groups else groups.asReversed()
+        var ordinal = 0
+        orderedGroups.forEach { group ->
+            val volume = group.volume
+            if (volume != null) {
+                items += BookInfoChapterItem(
+                    chapter = volume,
+                    displayTitle = volume.getDisplayTitle(),
+                    displayNumber = "",
+                    isCurrent = false,
+                    volumeItemCount = group.chapters.size,
+                )
+            }
+            val orderedChapters = if (ascending) {
+                group.chapters
+            } else {
+                group.chapters.asReversed()
+            }
+            val collapsed = volume != null && volume.index in collapsedVolumes
+            if (collapsed) {
+                ordinal += orderedChapters.size
+            } else {
+                orderedChapters.forEach { chapter ->
+                    ordinal++
+                    items += BookInfoChapterItem(
+                        chapter = chapter,
+                        displayTitle = chapter.getDisplayTitle(),
+                        displayNumber = String.format(Locale.US, "%02d", ordinal),
+                        isCurrent = hasStarted && chapter.index == book.durChapterIndex,
+                    )
+                }
             }
         }
     }
 
-    private fun initViewEvent() = binding.run {
-        ivCover.setOnClickListener {
-            viewModel.getBook()?.let {
-                showDialogFragment(
-                    ChangeCoverDialog(it.name, it.author)
-                )
-            }
-        }
-        ivCover.setOnLongClickListener {
-            viewModel.getBook()?.getDisplayCover()?.let { path ->
-                showDialogFragment(PhotoDialog(path))
-            }
-            true
-        }
-        tvRead.setOnClickListener {
-            viewModel.getBook()?.let { book ->
-                if (book.isWebFile) {
-                    showWebFileDownloadAlert {
-                        readBook(it)
-                    }
-                } else {
-                    readBook(book)
+    private fun buildTocGroups(): List<TocGroup> {
+        val groups = mutableListOf<TocGroup>()
+        var current: TocGroup? = null
+        chapters.forEach { chapter ->
+            if (chapter.isVolume) {
+                current = TocGroup(chapter, mutableListOf()).also { groups.add(it) }
+            } else {
+                val group = current ?: TocGroup(null, mutableListOf()).also {
+                    groups.add(it)
+                    current = it
                 }
+                group.chapters.add(chapter)
             }
         }
-        tvShelf.setOnClickListener {
-            viewModel.getBook()?.let { book ->
-                if (viewModel.inBookshelf) {
-                    deleteBook()
-                } else {
-                    if (book.isWebFile) {
-                        showWebFileDownloadAlert()
-                    } else {
-                        viewModel.addToBookshelf {
-                            upTvBookshelf()
-                        }
-                    }
-                }
+        return groups
+    }
+
+    private data class TocGroup(
+        val volume: BookChapter?,
+        val chapters: MutableList<BookChapter>,
+    )
+
+    private fun hasStarted(book: Book): Boolean {
+        return !book.durChapterTitle.isNullOrBlank() ||
+            book.durChapterIndex > 0 ||
+            book.durChapterPos > 0 ||
+            book.durChapterTime > 0
+    }
+
+    private fun chapterProgress(book: Book): Int {
+        if (!hasStarted(book)) return 0
+        val chapter = chapters.firstOrNull { it.index == book.durChapterIndex } ?: return 0
+        val start = chapter.start
+        val end = chapter.end
+        if (start != null && end != null && end > start) {
+            val fraction = (book.durChapterPos.toLong() - start).toFloat() / (end - start)
+            return (fraction.coerceIn(0f, 1f) * 100).roundToInt()
+        }
+        val wordCount = chapter.wordCount
+            ?.filter(Char::isDigit)
+            ?.toIntOrNull()
+            ?: return 0
+        if (wordCount <= 0) return 0
+        return (book.durChapterPos.toFloat() / wordCount * 100)
+            .coerceIn(0f, 100f)
+            .roundToInt()
+    }
+
+    override fun loadCover(view: CoverImageView, book: Book) {
+        view.load(book.getDisplayCover(), book.name, book.author, false, book.origin)
+    }
+
+    override fun onCoverClick() {
+        viewModel.getBook()?.let {
+            showDialogFragment(ChangeCoverDialog(it.name, it.author))
+        }
+    }
+
+    override fun onCoverLongClick() {
+        viewModel.getBook()?.getDisplayCover()?.takeIf { it.isNotBlank() }?.let { path ->
+            showDialogFragment(PhotoDialog(path))
+        }
+    }
+
+    override fun onTitleClick() {
+        viewModel.getBook(false)?.let { book ->
+            startActivity<SearchActivity> {
+                putExtra("key", book.name)
             }
         }
-        tvOrigin.setOnClickListener {
-            viewModel.getBook()?.let { book ->
-                if (book.isLocal) return@let
-                if (!appDb.bookSourceDao.has(book.origin)) {
-                    toastOnUi(R.string.error_no_source)
-                    return@let
-                }
-                editSourceResult.launch {
-                    putExtra("sourceUrl", book.origin)
-                }
-            }
-        }
-        tvChangeSource.setOnClickListener {
-            viewModel.getBook()?.let { book ->
-                showDialogFragment(ChangeBookSourceDialog(book.name, book.author))
-            }
-        }
-        tvTocView.setOnClickListener {
-            if (viewModel.chapterListData.value.isNullOrEmpty()) {
-                toastOnUi(R.string.chapter_list_empty)
-                return@setOnClickListener
-            }
-            viewModel.getBook()?.let { book ->
-                if (!viewModel.inBookshelf) {
-                    viewModel.saveBook(book) {
-                        viewModel.saveChapterList {
-                            openChapterList()
-                        }
-                    }
-                } else {
-                    openChapterList()
-                }
-            }
-        }
-        tvChangeGroup.setOnClickListener {
-            viewModel.getBook()?.let {
-                showDialogFragment(
-                    GroupSelectDialog(it.group)
-                )
-            }
-        }
-        tvAuthor.setOnClickListener {
-            viewModel.getBook(false)?.let { book ->
+    }
+
+    override fun onAuthorClick() {
+        viewModel.getBook(false)?.let { book ->
+            val key = book.author.ifBlank { book.getRealAuthor() }
+            if (key.isNotBlank()) {
                 startActivity<SearchActivity> {
-                    putExtra("key", book.author)
+                    putExtra("key", key)
                 }
             }
         }
-        tvName.setOnClickListener {
-            viewModel.getBook(false)?.let { book ->
-                startActivity<SearchActivity> {
-                    putExtra("key", book.name)
-                }
+    }
+
+    override fun onChangeSource() {
+        viewModel.getBook()?.let { book ->
+            showDialogFragment(ChangeBookSourceDialog(book.name, book.author))
+        }
+    }
+
+    override fun onChangeGroup() {
+        viewModel.getBook()?.let { book ->
+            showDialogFragment(GroupSelectDialog(book.group))
+        }
+    }
+
+    override fun onSortToggle() {
+        if (chapters.isEmpty()) return
+        ascending = !ascending
+        rebuildContent()
+        binding.rvContent.scrollToPosition(0)
+    }
+
+    override fun onVolumeClick(chapter: BookChapter) {
+        if (!chapter.isVolume) return
+        if (!collapsedVolumes.add(chapter.index)) {
+            collapsedVolumes.remove(chapter.index)
+        }
+        rebuildContent()
+    }
+
+    override fun onChapterClick(chapter: BookChapter) {
+        val currentBook = viewModel.getBook() ?: return
+        lifecycleScope.launch {
+            chapterChanged = true
+            currentBook.durChapterIndex = chapter.index
+            currentBook.durChapterPos = 0
+            currentBook.durChapterTitle = chapter.title
+            currentBook.durChapterTime = System.currentTimeMillis()
+            withContext(IO) {
+                appDb.bookDao.update(currentBook)
             }
+            viewModel.bookData.value = currentBook
+            readBook(currentBook)
         }
-        refreshLayout?.setOnRefreshListener {
-            refreshLayout.isRefreshing = false
-            refreshBook()
-        }
+    }
+
+    override fun onRetry() {
+        refreshBook()
     }
 
     private fun setSourceVariable() {
@@ -637,12 +747,6 @@ class BookInfoActivity :
                     finish()
                 }
             }
-        }
-    }
-
-    private fun openChapterList() {
-        viewModel.getBook()?.let {
-            tocActivityResult.launch(it.bookUrl)
         }
     }
 
@@ -758,15 +862,15 @@ class BookInfoActivity :
     override fun coverChangeTo(coverUrl: String) {
         viewModel.bookData.value?.let { book ->
             book.customCoverUrl = coverUrl
-            showCover(book)
             if (viewModel.inBookshelf) {
                 viewModel.saveBook(book)
             }
+            rebuildContent()
+            infoAdapter?.notifyItemChanged(0)
         }
     }
 
     override fun upGroup(requestCode: Int, groupId: Long) {
-        upGroup(groupId)
         viewModel.getBook()?.let { book ->
             book.group = groupId
             if (viewModel.inBookshelf) {

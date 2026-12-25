@@ -47,6 +47,8 @@ import kotlinx.coroutines.Dispatchers.IO
 class BookInfoViewModel(application: Application) : BaseViewModel(application) {
     val bookData = MutableLiveData<Book>()
     val chapterListData = MutableLiveData<List<BookChapter>>()
+    val chapterListLoading = MutableLiveData<Boolean>()
+    val chapterListError = MutableLiveData<String?>()
     val webFiles = mutableListOf<WebFile>()
     var inBookshelf = false
     var bookSource: BookSource? = null
@@ -107,6 +109,8 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
             } else {
                 val chapterList = appDb.bookChapterDao.getChapterList(book.bookUrl)
                 if (chapterList.isNotEmpty()) {
+                    chapterListError.postValue(null)
+                    chapterListLoading.postValue(false)
                     chapterListData.postValue(chapterList)
                 } else {
                     loadChapter(book)
@@ -174,6 +178,8 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
         runPreUpdateJs: Boolean = true,
         scope: CoroutineScope = viewModelScope
     ) {
+        chapterListError.postValue(null)
+        chapterListLoading.postValue(true)
         if (book.isLocal) {
             LocalBook.upBookInfo(book)
             bookData.postValue(book)
@@ -181,6 +187,8 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
         } else {
             val bookSource = bookSource ?: let {
                 chapterListData.postValue(emptyList())
+                chapterListLoading.postValue(false)
+                chapterListError.postValue(context.getString(R.string.error_no_source))
                 context.toastOnUi(R.string.error_no_source)
                 return
             }
@@ -206,6 +214,8 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                         loadChapter(it, runPreUpdateJs)
                     }
                 }.onError {
+                    chapterListLoading.postValue(false)
+                    chapterListError.postValue(it.localizedMessage)
                     AppLog.put("获取书籍信息失败\n${it.localizedMessage}", it)
                     context.toastOnUi(R.string.error_get_book_info)
                 }
@@ -217,6 +227,8 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
         runPreUpdateJs: Boolean = true,
         scope: CoroutineScope = viewModelScope
     ) {
+        chapterListError.postValue(null)
+        chapterListLoading.postValue(true)
         if (book.isLocal) {
             execute(scope) {
                 LocalBook.getChapterList(book).let {
@@ -225,14 +237,20 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                     appDb.bookChapterDao.insert(*it.toTypedArray())
                     ReadBook.onChapterListUpdated(book)
                     bookData.postValue(book)
+                    chapterListError.postValue(null)
+                    chapterListLoading.postValue(false)
                     chapterListData.postValue(it)
                 }
             }.onError {
+                chapterListLoading.postValue(false)
+                chapterListError.postValue(it.localizedMessage)
                 context.toastOnUi("LoadTocError:${it.localizedMessage}")
             }
         } else {
             val bookSource = bookSource ?: let {
                 chapterListData.postValue(emptyList())
+                chapterListLoading.postValue(false)
+                chapterListError.postValue(context.getString(R.string.error_no_source))
                 context.toastOnUi(R.string.error_no_source)
                 return
             }
@@ -252,8 +270,12 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                         ReadBook.onChapterListUpdated(book)
                     }
                     bookData.postValue(book)
+                    chapterListError.postValue(null)
+                    chapterListLoading.postValue(false)
                     chapterListData.postValue(it)
                 }.onError {
+                    chapterListLoading.postValue(false)
+                    chapterListError.postValue(it.localizedMessage)
                     chapterListData.postValue(emptyList())
                     AppLog.put("获取目录失败\n${it.localizedMessage}", it)
                     context.toastOnUi(R.string.error_get_chapter_list)

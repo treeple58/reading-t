@@ -1235,4 +1235,22 @@
     <string name="shelf_untitled">未命名</string>
     <string name="shelf_progress">已读 %1$d%%</string>
     <string name="shelf_more">更多</string>
+    <string name="book_info_detail_title">图书详情</string>
+    <string name="book_info_untitled">未命名书籍</string>
+    <string name="book_info_unknown_author">未知作者</string>
+    <string name="book_info_contents_kicker">02 / CONTENTS</string>
+    <string name="book_info_chapter_progress">本章 %1$d%%</string>
+    <string name="book_info_order_asc">正序</string>
+    <string name="book_info_order_desc">倒序</string>
+    <string name="book_info_volume_items">%1$d项</string>
+    <string name="book_info_last_read">上次阅读</string>
+    <string name="book_info_progress_unread">尚未开始阅读</string>
+    <string name="book_info_progress_read_to">读到 %1$s</string>
+    <string name="book_info_status_local">本地</string>
+    <string name="book_info_status_online">在线</string>
+    <string name="book_info_toc_count">%1$d卷 · %2$d项</string>
+    <string name="book_info_toc_count_no_volume">%1$d项</string>
+    <string name="book_info_toc_loading">正在读取目录…</string>
+    <string name="book_info_toc_empty">暂无目录内容</string>
+    <string name="book_info_toc_web_file">下载文件后自动读取目录</string>
 </resources>

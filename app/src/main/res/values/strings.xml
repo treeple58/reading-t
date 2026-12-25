@@ -1237,4 +1237,22 @@
     <string name="shelf_untitled">Untitled</string>
     <string name="shelf_progress">Read %1$d%%</string>
     <string name="shelf_more">More</string>
+    <string name="book_info_detail_title">Book details</string>
+    <string name="book_info_untitled">Untitled book</string>
+    <string name="book_info_unknown_author">Unknown author</string>
+    <string name="book_info_contents_kicker">02 / CONTENTS</string>
+    <string name="book_info_chapter_progress">Chapter %1$d%%</string>
+    <string name="book_info_order_asc">Ascending</string>
+    <string name="book_info_order_desc">Descending</string>
+    <string name="book_info_volume_items">%1$d items</string>
+    <string name="book_info_last_read">Last read</string>
+    <string name="book_info_progress_unread">Not started</string>
+    <string name="book_info_progress_read_to">Reading %1$s</string>
+    <string name="book_info_status_local">Local</string>
+    <string name="book_info_status_online">Online</string>
+    <string name="book_info_toc_count">%1$d volumes · %2$d items</string>
+    <string name="book_info_toc_count_no_volume">%1$d items</string>
+    <string name="book_info_toc_loading">Reading chapters…</string>
+    <string name="book_info_toc_empty">No chapters available.</string>
+    <string name="book_info_toc_web_file">Download the file to load its chapters.</string>
 </resources>
