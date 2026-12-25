@@ -10,6 +10,7 @@
 	<string-array name="group_style">
 		<item>Pestaña</item>
 		<item>Carpeta</item>
+		<item>Estante</item>
 	</string-array>
 
 	<string-array name="indent">

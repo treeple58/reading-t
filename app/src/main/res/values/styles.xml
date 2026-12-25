@@ -82,6 +82,13 @@
         <item name="android:textSize">20sp</item>
     </style>
 
+    <style name="Shelf.ToolbarTitle" parent="ToolbarTitle">
+        <item name="android:textSize">26sp</item>
+        <item name="android:fontFamily">serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.02</item>
+    </style>
+
     //*******************Widget Style**********************************//
 
     <style name="Style.Shadow.Top" parent="android:Widget">

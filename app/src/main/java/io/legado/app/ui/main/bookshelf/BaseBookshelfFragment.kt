@@ -3,6 +3,8 @@ package io.legado.app.ui.main.bookshelf
 import android.annotation.SuppressLint
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
+import android.widget.AdapterView
 import androidx.core.view.indices
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
@@ -182,6 +184,27 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
                             AppConfig.bookshelfSort = 0
                         }
                         spGroupStyle.setSelection(AppConfig.bookGroupStyle)
+                        val updateLayoutVisibility = {
+                            llLayout.visibility = if (spGroupStyle.selectedItemPosition == 2) {
+                                View.GONE
+                            } else {
+                                View.VISIBLE
+                            }
+                        }
+                        spGroupStyle.onItemSelectedListener =
+                            object : AdapterView.OnItemSelectedListener {
+                                override fun onItemSelected(
+                                    parent: AdapterView<*>?,
+                                    view: View?,
+                                    position: Int,
+                                    id: Long
+                                ) {
+                                    updateLayoutVisibility()
+                                }
+
+                                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+                            }
+                        updateLayoutVisibility()
                         swShowUnread.isChecked = AppConfig.showUnread
                         swShowLastUpdateTime.isChecked = AppConfig.showLastUpdateTime
                         swShowWaitUpBooks.isChecked = AppConfig.showWaitUpCount
