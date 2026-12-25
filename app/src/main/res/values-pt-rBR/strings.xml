@@ -1232,4 +1232,5 @@
     <string name="start_reading">Começar a ler</string>
     <string name="shelf_untitled">Sem título</string>
     <string name="shelf_progress">Lido %1$d%%</string>
+    <string name="shelf_more">Mais</string>
 </resources>

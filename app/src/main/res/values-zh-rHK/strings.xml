@@ -1227,4 +1227,5 @@
     <string name="start_reading">開始閲讀</string>
     <string name="shelf_untitled">未命名</string>
     <string name="shelf_progress">已讀 %1$d%%</string>
+    <string name="shelf_more">更多</string>
 </resources>

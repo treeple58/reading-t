@@ -1236,4 +1236,5 @@
     <string name="start_reading">Start reading</string>
     <string name="shelf_untitled">Untitled</string>
     <string name="shelf_progress">Read %1$d%%</string>
+    <string name="shelf_more">More</string>
 </resources>

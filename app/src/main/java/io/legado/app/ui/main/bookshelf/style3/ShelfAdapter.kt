@@ -2,11 +2,14 @@ package io.legado.app.ui.main.bookshelf.style3
 
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.util.StateSet
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.isGone
@@ -26,7 +29,8 @@ internal data class ShelfHeroItem(val book: Book) : ShelfItem
 internal data class ShelfRowItem(val specs: List<SpineSpec>) : ShelfItem
 
 internal class ShelfAdapter(
-    private val onClick: (Book) -> Unit,
+    private val onSpineClick: (Book) -> Unit,
+    private val onContinueClick: (Book) -> Unit,
     private val onLongClick: (Book) -> Unit,
     private val loadCover: (CoverImageView, Book) -> Unit
 ) : ListAdapter<ShelfItem, RecyclerView.ViewHolder>(diffCallback) {
@@ -66,6 +70,15 @@ internal class ShelfAdapter(
     private inner class HeroHolder(private val binding: ItemShelfHeroBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
+        init {
+            binding.flCover.outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    val radius = 5f * view.resources.displayMetrics.density
+                    outline.setRoundRect(0, 0, view.width, view.height, radius)
+                }
+            }
+        }
+
         fun bind(book: Book) {
             val context = binding.root.context
             val density = context.resources.displayMetrics.density
@@ -85,22 +98,62 @@ internal class ShelfAdapter(
             binding.progress.setColors(palette.track, palette.accent)
             binding.progress.setPercent(ShelfMath.readProgress(book))
 
-            if (palette.isEInk) {
-                binding.root.setBackgroundColor(palette.paper)
-            } else {
-                binding.root.setBackgroundResource(
-                    if (palette.isDark) R.drawable.bg_shelf_ink_dark else R.drawable.bg_shelf_ink_light
+            binding.root.setBackgroundColor(palette.paper)
+
+            // 立体书：封面在前，右侧/底部露出书页厚度，左侧压出书脊。
+            val pageTop = when {
+                palette.isEInk -> 0xFFF7F7F7.toInt()
+                palette.isDark -> 0xFFD8CBB8.toInt()
+                else -> 0xFFF8F0E2.toInt()
+            }
+            val pageBottom = when {
+                palette.isEInk -> 0xFFD7D7D7.toInt()
+                palette.isDark -> 0xFFA69781.toInt()
+                else -> 0xFFD8C8AE.toInt()
+            }
+            val pageLine = when {
+                palette.isEInk -> Color.argb(48, 20, 20, 20)
+                palette.isDark -> Color.argb(46, 35, 28, 20)
+                else -> Color.argb(38, 70, 55, 35)
+            }
+            val pageEdge = when {
+                palette.isEInk -> Color.argb(70, 20, 20, 20)
+                palette.isDark -> Color.argb(64, 30, 24, 18)
+                else -> Color.argb(52, 70, 55, 35)
+            }
+            binding.bookPages.background = BookPagesDrawable(
+                topColor = pageTop,
+                bottomColor = pageBottom,
+                lineColor = pageLine,
+                edgeColor = pageEdge,
+                radiusPx = 5f * density,
+                density = density
+            )
+            val spineColor = ColorUtils.blendARGB(
+                palette.coverEdge,
+                palette.ink,
+                if (palette.isDark) 0.30f else 0.22f
+            )
+            binding.bookSpine.background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(spineColor, if (palette.isEInk) 140 else 225),
+                    Color.TRANSPARENT
                 )
+            ).apply {
+                cornerRadius = 3f * density
             }
 
-            binding.flCover.background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 4f * density
-                setColor(palette.coverEdge)
+            binding.flCover.cameraDistance = 3200f * density
+            if (palette.isEInk) {
+                binding.flCover.rotationY = 0f
+                binding.flCover.rotationX = 0f
+                binding.flCover.elevation = 0f
+            } else {
+                binding.flCover.rotationY = -20f
+                binding.flCover.rotationX = 3f
+                binding.flCover.elevation = 10f * density
             }
-            binding.flCover.elevation = if (palette.isEInk) 0f else 8f * density
-            binding.flCover.rotationY = if (palette.isEInk) 0f else -8f
-            binding.flCover.cameraDistance = 8000f * density
             loadCover(binding.ivCover, book)
 
             binding.btnContinue.setText(
@@ -133,12 +186,12 @@ internal class ShelfAdapter(
                 )
             }
 
-            binding.root.setOnClickListener { onClick(book) }
+            binding.root.setOnClickListener { onContinueClick(book) }
             binding.root.setOnLongClickListener {
                 onLongClick(book)
                 true
             }
-            binding.btnContinue.setOnClickListener { onClick(book) }
+            binding.btnContinue.setOnClickListener { onContinueClick(book) }
         }
     }
 
@@ -150,7 +203,7 @@ internal class ShelfAdapter(
                 specs = item.specs,
                 palette = ShelfPalettes.current(),
                 showUnread = AppConfig.showUnread,
-                onClick = onClick,
+                onClick = onSpineClick,
                 onLongClick = onLongClick
             )
         }

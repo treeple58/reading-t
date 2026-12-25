@@ -1223,4 +1223,5 @@
     <string name="start_reading">Bắt đầu đọc</string>
     <string name="shelf_untitled">Chưa đặt tên</string>
     <string name="shelf_progress">Đã đọc %1$d%%</string>
+    <string name="shelf_more">Thêm</string>
 </resources>

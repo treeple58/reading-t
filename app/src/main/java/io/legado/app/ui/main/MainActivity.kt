@@ -179,19 +179,38 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
 
     private fun initView() = binding.run {
+        val density = resources.displayMetrics.density
+        val glassSideMargin = (12f * density).toInt()
+        val glassBottomMargin = (10f * density).toInt()
+
         viewPagerMain.setEdgeEffectColor(primaryColor)
         viewPagerMain.offscreenPageLimit = 3
         viewPagerMain.adapter = adapter
         viewPagerMain.addOnPageChangeListener(PageChangeCallback())
-        bottomNavigationView.elevation = elevation
         bottomNavigationView.setOnNavigationItemSelectedListener(this@MainActivity)
         bottomNavigationView.setOnNavigationItemReselectedListener(this@MainActivity)
         if (AppConfig.isEInkMode) {
+            bottomNavigationView.elevation = elevation
             bottomNavigationView.setBackgroundResource(R.drawable.bg_eink_border_top)
+        } else {
+            bottomNavigationView.applyLiquidGlass()
+            (bottomNavigationView.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
+                it.marginStart = glassSideMargin
+                it.marginEnd = glassSideMargin
+                it.bottomMargin = glassBottomMargin
+                bottomNavigationView.layoutParams = it
+            }
         }
         bottomNavigationView.setOnApplyWindowInsetsListenerCompat { view, windowInsets ->
             val height = windowInsets.navigationBarHeight
-            view.bottomPadding = height
+            if (AppConfig.isEInkMode) {
+                view.bottomPadding = height
+            } else {
+                (view.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
+                    it.bottomMargin = glassBottomMargin + height
+                    view.layoutParams = it
+                }
+            }
             windowInsets.inset(0, 0, 0, height)
         }
     }
