@@ -148,6 +148,7 @@ class BookInfoActivity :
     private var chapterChanged = false
     private val waitDialog by lazy { WaitDialog(this) }
     private var editMenuItem: MenuItem? = null
+    private var detailEntered = false
     private val book get() = viewModel.getBook(false)
 
     override val binding by viewBinding(ActivityBookInfoBinding::inflate)
@@ -161,6 +162,9 @@ class BookInfoActivity :
         binding.llInfo.setBackgroundColor(backgroundColor)
         binding.flAction.setBackgroundColor(bottomBackground)
         binding.flAction.applyNavigationBarPadding()
+        val density = resources.displayMetrics.density
+        binding.llInfo.translationY = 16f * density
+        binding.flAction.translationY = 12f * density
         binding.tvShelf.setTextColor(getPrimaryTextColor(ColorUtils.isColorLight(bottomBackground)))
         binding.tvToc.text = getString(R.string.toc_s, getString(R.string.loading))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
@@ -343,6 +347,25 @@ class BookInfoActivity :
         upTvBookshelf()
         upKinds(book)
         upGroup(book.group)
+        if (!detailEntered) {
+            detailEntered = true
+            playDetailEntrance()
+        }
+    }
+
+    private fun playDetailEntrance() = binding.run {
+        val interpolator = android.view.animation.DecelerateInterpolator()
+        llInfo.animate()
+            .translationY(0f)
+            .setDuration(320L)
+            .setInterpolator(interpolator)
+            .start()
+        flAction.animate()
+            .translationY(0f)
+            .setDuration(260L)
+            .setStartDelay(60L)
+            .setInterpolator(interpolator)
+            .start()
     }
 
     private fun upKinds(book: Book) = binding.run {
@@ -766,6 +789,12 @@ class BookInfoActivity :
         } else {
             waitDialog.dismiss()
         }
+    }
+
+    override fun finish() {
+        super.finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(R.anim.shelf_pop_enter, R.anim.shelf_pop_exit)
     }
 
 }

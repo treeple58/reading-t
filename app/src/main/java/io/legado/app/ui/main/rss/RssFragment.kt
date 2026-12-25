@@ -5,7 +5,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.SubMenu
 import android.view.View
-import androidx.appcompat.widget.SearchView
+import androidx.appcompat.widget.SearchView.OnQueryTextListener
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -27,6 +27,7 @@ import io.legado.app.ui.rss.read.ReadRssActivity
 import io.legado.app.ui.rss.source.edit.RssSourceEditActivity
 import io.legado.app.ui.rss.source.manage.RssSourceActivity
 import io.legado.app.ui.rss.subscription.RuleSubActivity
+import io.legado.app.ui.widget.SearchView
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.flowWithLifecycleAndDatabaseChange
 import io.legado.app.utils.openUrl
@@ -63,7 +64,10 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         RssAdapter(requireContext(), this, this, viewLifecycleOwner.lifecycle)
     }
     private val searchView: SearchView by lazy {
-        binding.titleBar.findViewById(R.id.search_view)
+        val item = binding.titleBar.menu.findItem(R.id.menu_search)
+        (item.actionView as? SearchView) ?: SearchView(requireContext()).also {
+            item.actionView = it
+        }
     }
     private var groupsFlowJob: Job? = null
     private var rssFlowJob: Job? = null
@@ -91,6 +95,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
             R.id.menu_rss_star -> startActivity<RssFavoritesActivity>()
             else -> if (item.groupId == R.id.menu_group_text) {
                 searchView.setQuery("group:${item.title}", true)
+                binding.titleBar.menu.findItem(R.id.menu_search)?.expandActionView()
             }
         }
     }
@@ -109,9 +114,10 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
 
     private fun initSearchView() {
         searchView.applyTint(primaryTextColor)
+        searchView.maxWidth = Int.MAX_VALUE
         searchView.isSubmitButtonEnabled = true
         searchView.queryHint = getString(R.string.rss)
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+        searchView.setOnQueryTextListener(object : OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
                 return false
             }

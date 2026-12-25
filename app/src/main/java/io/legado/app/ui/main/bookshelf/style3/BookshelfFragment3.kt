@@ -1,19 +1,13 @@
 package io.legado.app.ui.main.bookshelf.style3
 
 import android.annotation.SuppressLint
-import android.content.res.ColorStateList
-import android.graphics.Color
-import android.graphics.Outline
 import android.os.Bundle
 import android.view.View
-import android.view.ViewOutlineProvider
 import androidx.core.view.isVisible
-import androidx.core.widget.ImageViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
-import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
 import io.legado.app.data.AppDatabase
@@ -23,14 +17,11 @@ import io.legado.app.data.entities.BookGroup
 import io.legado.app.databinding.FragmentBookshelf3Binding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.book.info.BookInfoActivity
-import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.main.bookshelf.BaseBookshelfFragment
-import io.legado.app.utils.applyStatusBarPadding
 import io.legado.app.utils.cnCompare
 import io.legado.app.utils.flowWithLifecycleAndDatabaseChangeFirst
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.setEdgeEffectColor
-import io.legado.app.utils.setLightStatusBar
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -80,42 +71,13 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
     private var lastRead: Book? = null
     private var rows: List<List<SpineSpec>> = emptyList()
     private var booksFlowJob: Job? = null
-    private var overflowPopup: ShelfOverflowPopup? = null
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.shelfHeader.applyStatusBarPadding(true)
-        initHeaderButtons()
+        setSupportToolbar(binding.titleBar.toolbar)
+        binding.titleBar.title = getString(R.string.bookshelf)
         initRecyclerView()
         applyPalette()
         initBooksData()
-    }
-
-    private fun initHeaderButtons() {
-        val density = resources.displayMetrics.density
-        val outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                val inset = ShelfGlass.ICON_BUTTON_INSET_DP * density
-                outline.setOval(
-                    inset.toInt(),
-                    inset.toInt(),
-                    (view.width - inset).toInt(),
-                    (view.height - inset).toInt()
-                )
-            }
-        }
-        listOf(binding.btnSearch, binding.btnMore).forEach { button ->
-            button.outlineProvider = outlineProvider
-            button.clipToOutline = true
-        }
-        binding.btnSearch.setOnClickListener {
-            startActivity<SearchActivity>()
-        }
-        binding.btnMore.setOnClickListener {
-            overflowPopup?.dismiss()
-            overflowPopup = ShelfOverflowPopup(requireContext(), binding.btnMore) { item ->
-                onCompatOptionsItemSelected(item)
-            }.also { it.show() }
-        }
     }
 
     private fun initRecyclerView() {
@@ -240,6 +202,10 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
             putExtra("name", book.name)
             putExtra("author", book.author)
         }
+        requireActivity().overridePendingTransition(
+            R.anim.shelf_enter,
+            R.anim.shelf_exit
+        )
     }
 
     override fun gotoTop() {
@@ -252,50 +218,14 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
 
     private fun applyPalette() {
         val palette = ShelfPalettes.current()
-        val density = resources.displayMetrics.density
         binding.root.setBackgroundColor(palette.paper)
-        binding.shelfHeader.setBackgroundColor(Color.TRANSPARENT)
-        binding.tvShelfTitle.setTextColor(palette.ink)
         binding.tvEmpty.setTextColor(palette.inkSecondary)
         binding.ivEmpty.setColorFilter(palette.inkSecondary)
         binding.refreshLayout.setColorSchemeColors(palette.accent)
         binding.rvBookshelf.setEdgeEffectColor(palette.accent)
-
-        val iconTint = ColorStateList.valueOf(palette.ink)
-        ImageViewCompat.setImageTintList(binding.btnSearch, iconTint)
-        ImageViewCompat.setImageTintList(binding.btnMore, iconTint)
-        binding.btnSearch.background = ShelfGlass.iconButtonStateList(palette, density)
-        binding.btnMore.background = ShelfGlass.iconButtonStateList(palette, density)
-        binding.btnSearch.backgroundTintList = null
-        binding.btnMore.backgroundTintList = null
-        val iconElevation = if (palette.isEInk) 0f else 5f * density
-        binding.btnSearch.elevation = iconElevation
-        binding.btnMore.elevation = iconElevation
-    }
-
-    private fun applySystemBars() {
-        val activity = activity as? BaseActivity<*> ?: return
-        val palette = ShelfPalettes.current()
-        activity.window.statusBarColor =
-            if (AppConfig.isTransparentStatusBar) Color.TRANSPARENT else palette.paper
-        activity.setLightStatusBar(!palette.isDark)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        applySystemBars()
-    }
-
-    override fun onPause() {
-        overflowPopup?.dismiss()
-        overflowPopup = null
-        (activity as? BaseActivity<*>)?.setupSystemBar()
-        super.onPause()
     }
 
     override fun onDestroyView() {
-        overflowPopup?.dismiss()
-        overflowPopup = null
         booksFlowJob?.cancel()
         booksFlowJob = null
         super.onDestroyView()

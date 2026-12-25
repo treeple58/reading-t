@@ -6,7 +6,7 @@
     android:layout_height="wrap_content"
     android:clipChildren="false"
     android:clipToPadding="false"
-    android:minHeight="236dp"
+    android:minHeight="220dp"
     android:paddingStart="18dp"
     android:paddingTop="8dp"
     android:paddingEnd="18dp"
@@ -14,34 +14,20 @@
 
     <FrameLayout
         android:id="@+id/fl_cover"
-        android:layout_width="128dp"
-        android:layout_height="174dp"
-        android:clipChildren="false"
-        android:clipToPadding="false"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintVertical_bias="0.42">
 
-        <View
-            android:id="@+id/book_pages"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
         <io.legado.app.ui.widget.image.CoverImageView
             android:id="@+id/iv_cover"
             android:layout_width="112dp"
             android:layout_height="157dp"
-            android:layout_gravity="start|top"
             android:contentDescription="@string/img_cover"
             android:scaleType="centerCrop"
             android:src="@drawable/image_cover_default" />
-
-        <View
-            android:id="@+id/book_spine"
-            android:layout_width="8dp"
-            android:layout_height="157dp"
-            android:layout_gravity="start|top" />
     </FrameLayout>
 
     <LinearLayout
