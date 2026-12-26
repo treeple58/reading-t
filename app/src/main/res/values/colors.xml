@@ -60,6 +60,16 @@
     <color name="black">#000000</color>
     <color name="white">#ffffff</color>
 
+    <!-- 阅读-T 默认主题颜色 -->
+    <color name="reading_t_day_primary">#FF795548</color>
+    <color name="reading_t_day_accent">#FF340D0C</color>
+    <color name="reading_t_day_background">#FFF5F5F5</color>
+    <color name="reading_t_day_bottom_background">#FFEEEEEE</color>
+    <color name="reading_t_night_primary">#FF13191B</color>
+    <color name="reading_t_night_accent">#FFFCEBE8</color>
+    <color name="reading_t_night_background">#FF212121</color>
+    <color name="reading_t_night_bottom_background">#FF303030</color>
+
     <!-- btn -->
     <color name="btn_write">#ffffffff</color>
     <color name="btn_write_press">#efe0e0e0</color>

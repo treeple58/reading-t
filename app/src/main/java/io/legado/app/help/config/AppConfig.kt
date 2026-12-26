@@ -36,7 +36,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     var clickActionBL = appCtx.getPrefInt(PreferKey.clickActionBL, 2)
     var clickActionBC = appCtx.getPrefInt(PreferKey.clickActionBC, 1)
     var clickActionBR = appCtx.getPrefInt(PreferKey.clickActionBR, 1)
-    var themeMode = appCtx.getPrefString(PreferKey.themeMode, "0")
+    var themeMode = appCtx.getPrefString(PreferKey.themeMode, "1")
     val thinSpines: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.thinSpines, true)
 
@@ -50,7 +50,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         when (key) {
             PreferKey.themeMode -> {
-                themeMode = appCtx.getPrefString(PreferKey.themeMode, "0")
+                themeMode = appCtx.getPrefString(PreferKey.themeMode, "1")
                 isEInkMode = themeMode == "3"
             }
 
