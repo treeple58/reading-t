@@ -1,9 +1,13 @@
 package io.legado.app.ui.main.bookshelf.style3
 
+
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
@@ -12,6 +16,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
@@ -25,6 +30,8 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.ui.book.art.BookArtEditActivity
+import io.legado.app.ui.book.group.GroupEditDialog
 import io.legado.app.ui.book.group.GroupSelectDialog
 import io.legado.app.ui.book.info.BookInfoActivity
 import io.legado.app.ui.main.bookshelf.BaseBookshelfFragment
@@ -37,6 +44,7 @@ import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
+import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,11 +54,13 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
  * 拟物书脊书架。
- * 顶部主推最近阅读，下面按分组渲染书堆（书立 + 斜靠书），未分组书籍用普通书脊排在最后。
+ * 顶部主推最近阅读，下面按分组渲染书堆：分组有书立和纸卷腰封；
+ * 未分组区有书立，只有最右一本斜立。
  */
 class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3),
     GroupSelectDialog.CallBack {
@@ -67,11 +77,11 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
 
     private val shelfAdapter: ShelfAdapter by lazy {
         ShelfAdapter(
-            onSpineClick = {
+            onSpineClick = { book, _ ->
                 if (selectionMode) {
-                    toggleSelection(it)
+                    toggleSelection(book)
                 } else {
-                    openBookInfo(it)
+                    openBookInfo(book)
                 }
             },
             onContinueClick = { openBook(it) },
@@ -80,6 +90,11 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
                     toggleSelection(it)
                 } else {
                     enterSelection(it)
+                }
+            },
+            onBandLongClick = { groupId ->
+                bookGroups.firstOrNull { it.groupId == groupId }?.let { group ->
+                    showDialogFragment(GroupEditDialog(group))
                 }
             },
             onHeroLongClick = { openBookInfo(it) },
@@ -108,6 +123,7 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
     private val selectedBookUrls = mutableSetOf<String>()
     private var selectionMenuShown = false
     private var selectionBackCallback: OnBackPressedCallback? = null
+    private var appliedThinSpines: Boolean? = null
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         selectionMenuShown = false
@@ -150,7 +166,57 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
                 binding.rvBookshelf.post { rebuildRows() }
             }
         }
+        initBlankTapListener()
         binding.rvBookshelf.post { rebuildRows() }
+    }
+
+    private fun initBlankTapListener() {
+        val touchSlop = ViewConfiguration.get(requireContext()).scaledTouchSlop
+        var tracking = false
+        var downOnBlank = false
+        var downX = 0f
+        var downY = 0f
+        binding.rvBookshelf.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                if (!selectionMode) return false
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        tracking = true
+                        downX = e.x
+                        downY = e.y
+                        downOnBlank = isBlankShelfTap(e.x, e.y)
+                    }
+
+                    MotionEvent.ACTION_MOVE -> {
+                        if (tracking &&
+                            (abs(e.x - downX) > touchSlop || abs(e.y - downY) > touchSlop)
+                        ) {
+                            tracking = false
+                        }
+                    }
+
+                    MotionEvent.ACTION_UP -> {
+                        if (tracking && downOnBlank &&
+                            abs(e.x - downX) <= touchSlop && abs(e.y - downY) <= touchSlop
+                        ) {
+                            rv.post { if (selectionMode) exitSelection() }
+                        }
+                        tracking = false
+                    }
+
+                    MotionEvent.ACTION_CANCEL -> tracking = false
+                }
+                return false
+            }
+        })
+    }
+
+    private fun isBlankShelfTap(x: Float, y: Float): Boolean {
+        val item = binding.rvBookshelf.findChildViewUnder(x, y) ?: return true
+        if (item is ShelfRowView) {
+            return !item.isTouchOnSpine(x - item.left, y - item.top)
+        }
+        return false
     }
 
     override fun upGroup(data: List<BookGroup>) {
@@ -224,7 +290,6 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
             shelfAdapter.submitList(buildItems())
             return
         }
-        val palette = ShelfPalettes.current()
         val density = resources.displayMetrics.density
         val availableWidth = (recyclerWidth - 2 * ShelfMetrics.SIDE_PADDING_DP * density)
             .toInt()
@@ -233,26 +298,32 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
         val groupGapPx = (ShelfMetrics.GROUP_GAP_DP * density).toInt()
         val bookendPx = (ShelfMetrics.BOOKEND_WIDTH_DP * density).toInt()
 
-        fun buildSpec(book: Book): SpineSpec {
+        fun buildSpec(
+            book: Book,
+            bandKey: Long? = null,
+            bandName: String? = null
+        ): SpineSpec {
             val title = book.name.trim().ifEmpty { getString(R.string.shelf_untitled) }
             val key = ShelfMath.bookKey(book)
-            val widthDp = if (!book.customSpineUrl.isNullOrBlank()) {
+            val baseWidthDp = if (!book.customSpineUrl.isNullOrBlank()) {
                 ShelfMetrics.CUSTOM_SPINE_WIDTH_DP
             } else {
-                ShelfMath.spineWidthDp(title)
+                ShelfMath.spineWidthDp(title, key, AppConfig.thinSpines)
             }
+            val widthDp = ShelfMath.scaledSpineWidthDp(baseWidthDp, book.customSpineScale)
             val widthPx = (widthDp * density).toInt()
             val heightPx = (
                 (ShelfMetrics.SPINE_BASE_HEIGHT_DP + ShelfMath.heightJitterDp(key)) * density
                 ).toInt()
-            val rotation = if (palette.isEInk) 0f else ShelfMath.tiltDegrees(key)
             return SpineSpec(
                 book = book,
                 widthPx = widthPx,
                 heightPx = heightPx,
-                rotationDeg = rotation,
+                rotationDeg = 0f,
                 key = key,
-                selected = book.bookUrl in selectedBookUrls
+                selected = book.bookUrl in selectedBookUrls,
+                bandKey = bandKey,
+                bandName = bandName
             )
         }
 
@@ -265,11 +336,8 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
             }
             if (groupBooks.isNotEmpty()) {
                 groupBooks.forEach { assignedUrls.add(it.bookUrl) }
-                val specs = groupBooks.map { buildSpec(it) }.toMutableList()
-                if (specs.isNotEmpty()) {
-                    specs[specs.lastIndex] = specs.last().copy(
-                        rotationDeg = ShelfMetrics.GROUP_LEAN_DEGREES
-                    )
+                val specs = groupBooks.map {
+                    buildSpec(it, bandKey = group.groupId, bandName = group.groupName)
                 }
                 groupSpecGroups.add(specs)
             }
@@ -277,6 +345,25 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
         val ungroupedSpecs = books
             .filter { it.bookUrl !in assignedUrls }
             .map { buildSpec(it) }
+            .toMutableList()
+        if (ungroupedSpecs.isNotEmpty()) {
+            ungroupedSpecs[0] = ungroupedSpecs[0].copy(leadingBookend = true)
+            val last = ungroupedSpecs.last()
+            val overhang = ShelfMath.leaningLeftOverhangPx(
+                last.widthPx,
+                last.heightPx,
+                ShelfMetrics.UNGROUPED_LEAN_DEGREES
+            )
+            ungroupedSpecs[ungroupedSpecs.lastIndex] = last.copy(
+                rotationDeg = ShelfMetrics.UNGROUPED_LEAN_DEGREES,
+                collisionWidthPx = last.widthPx + overhang,
+                viewOffsetXPx = overhang,
+                bottomLiftPx = ShelfMath.leaningBottomLiftPx(
+                    last.widthPx,
+                    ShelfMetrics.UNGROUPED_LEAN_DEGREES
+                )
+            )
+        }
 
         val groupRows = buildGroupRows(
             groupSpecGroups,
@@ -285,11 +372,27 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
             groupGapPx,
             bookendPx
         )
-        val ungroupedRows = ShelfMath.partition(
+        val ungroupedRows = buildUngroupedRows(
             ungroupedSpecs,
             availableWidth,
-            gapPx
-        ) { it.widthPx }
+            gapPx,
+            bookendPx
+        ).map { row ->
+            if (row.size == 1) {
+                val spec = row[0]
+                listOf(
+                    spec.copy(
+                        rotationDeg = 0f,
+                        collisionWidthPx = spec.widthPx,
+                        viewOffsetXPx = 0,
+                        bottomLiftPx = 0,
+                        trailingBookend = true
+                    )
+                )
+            } else {
+                row
+            }
+        }
         rows = groupRows + ungroupedRows
         shelfAdapter.submitList(buildItems())
     }
@@ -315,7 +418,7 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
         }
 
         groups.forEach { group ->
-            val groupWidth = bookendPx + group.sumOf { it.widthPx } +
+            val groupWidth = bookendPx + group.sumOf { it.collisionWidthPx } +
                 gapPx * (group.size - 1).coerceAtLeast(0)
             if (row.isNotEmpty() && used + groupGapPx + groupWidth > availableWidth) {
                 finishRow()
@@ -328,11 +431,11 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
                 } else if (row.isNotEmpty()) {
                     leadingGap = gapPx
                 }
-                var required = leadingGap + (if (leadingBookend) bookendPx else 0) + spec.widthPx
+                var required = leadingGap + (if (leadingBookend) bookendPx else 0) + spec.collisionWidthPx
                 if (row.isNotEmpty() && used + required > availableWidth) {
                     finishRow()
                     leadingGap = 0
-                    required = (if (leadingBookend) bookendPx else 0) + spec.widthPx
+                    required = (if (leadingBookend) bookendPx else 0) + spec.collisionWidthPx
                 }
                 row.add(
                     spec.copy(
@@ -342,6 +445,42 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
                 )
                 used += required
             }
+        }
+        finishRow()
+        return rows
+    }
+
+    private fun buildUngroupedRows(
+        specs: List<SpineSpec>,
+        availableWidth: Int,
+        gapPx: Int,
+        bookendPx: Int
+    ): List<List<SpineSpec>> {
+        if (specs.isEmpty()) return emptyList()
+        val rows = ArrayList<List<SpineSpec>>()
+        var row = ArrayList<SpineSpec>()
+        var used = 0
+
+        fun finishRow() {
+            if (row.isNotEmpty()) {
+                rows.add(row)
+                row = ArrayList()
+                used = 0
+            }
+        }
+
+        specs.forEach { spec ->
+            var leadingGap = if (row.isNotEmpty()) gapPx else 0
+            val leadingBookend = spec.leadingBookend
+            var required = leadingGap + (if (leadingBookend) bookendPx else 0) +
+                spec.collisionWidthPx
+            if (row.isNotEmpty() && used + required > availableWidth) {
+                finishRow()
+                leadingGap = 0
+                required = (if (leadingBookend) bookendPx else 0) + spec.collisionWidthPx
+            }
+            row.add(spec.copy(leadingGapPx = leadingGap))
+            used += required
         }
         finishRow()
         return rows
@@ -358,11 +497,20 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
         startActivityForBook(book)
     }
 
-    private fun openBookInfo(book: Book) {
-        startActivity<BookInfoActivity> {
+    private fun openBookArt(book: Book) {
+        startActivity<BookArtEditActivity> {
+            putExtra("bookUrl", book.bookUrl)
             putExtra("name", book.name)
             putExtra("author", book.author)
         }
+    }
+
+    private fun openBookInfo(book: Book) {
+        val intent = Intent(requireContext(), BookInfoActivity::class.java).apply {
+            putExtra("name", book.name)
+            putExtra("author", book.author)
+        }
+        startActivity(intent)
         requireActivity().overridePendingTransition(
             R.anim.shelf_enter,
             R.anim.shelf_exit
@@ -449,6 +597,20 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
                     )
                 }
 
+                R.id.menu_select_custom_art -> {
+                    val targets = selectedBooks()
+                    when (targets.size) {
+                        1 -> {
+                            val book = targets.first()
+                            exitSelection()
+                            openBookArt(book)
+                        }
+
+                        0 -> exitSelection()
+                        else -> toastOnUi(R.string.shelf_custom_art_single)
+                    }
+                }
+
                 R.id.menu_select_delete -> alertDeleteSelection()
             }
             return
@@ -503,6 +665,11 @@ class BookshelfFragment3() : BaseBookshelfFragment(R.layout.fragment_bookshelf3)
     override fun onResume() {
         super.onResume()
         selectionBackCallback?.isEnabled = selectionMode
+        val thinSpines = AppConfig.thinSpines
+        if (appliedThinSpines != thinSpines) {
+            appliedThinSpines = thinSpines
+            rebuildRows()
+        }
     }
 
     override fun gotoTop() {

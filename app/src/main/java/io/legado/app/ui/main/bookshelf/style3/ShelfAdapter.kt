@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.util.StateSet
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
@@ -16,6 +17,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
+import io.legado.app.constant.AppPattern
 import io.legado.app.data.entities.Book
 import io.legado.app.databinding.ItemShelfHeroBinding
 import io.legado.app.help.config.AppConfig
@@ -26,9 +28,10 @@ internal data class ShelfHeroItem(val book: Book) : ShelfItem
 internal data class ShelfRowItem(val specs: List<SpineSpec>) : ShelfItem
 
 internal class ShelfAdapter(
-    private val onSpineClick: (Book) -> Unit,
+    private val onSpineClick: (Book, View) -> Unit,
     private val onContinueClick: (Book) -> Unit,
     private val onSpineLongClick: (Book) -> Unit,
+    private val onBandLongClick: (Long) -> Unit,
     private val onHeroLongClick: (Book) -> Unit,
     private val loadCover: (CoverImageView, Book) -> Unit
 ) : ListAdapter<ShelfItem, RecyclerView.ViewHolder>(diffCallback) {
@@ -84,10 +87,46 @@ internal class ShelfAdapter(
             binding.tvAuthor.setTextColor(palette.inkSecondary)
             binding.tvProgress.setTextColor(palette.inkSecondary)
             binding.tvProgress.text = context.getString(R.string.shelf_progress, ShelfMath.readProgress(book))
+            val chapterTitle = book.durChapterTitle?.trim().orEmpty()
+            val readChapter = when {
+                !ShelfMath.hasStarted(book) ->
+                    context.getString(R.string.book_info_progress_unread)
+
+                chapterTitle.isEmpty() ->
+                    context.getString(
+                        R.string.shelf_chapter_number,
+                        book.durChapterIndex.coerceAtLeast(0) + 1,
+                        ""
+                    ).trim()
+
+                AppPattern.titleNumPattern.matcher(chapterTitle).find() ||
+                    chapterTitle.startsWith("Chapter ", ignoreCase = true) ->
+                    chapterTitle
+
+                else ->
+                    context.getString(
+                        R.string.shelf_chapter_number,
+                        book.durChapterIndex.coerceAtLeast(0) + 1,
+                        chapterTitle
+                    )
+            }
+            binding.tvChapterProgress.setTextColor(palette.inkSecondary)
+            binding.tvChapterProgress.text = context.getString(R.string.shelf_read_to, readChapter)
             binding.progress.setColors(palette.track, palette.accent)
             binding.progress.setPercent(ShelfMath.readProgress(book))
 
             binding.root.setBackgroundColor(palette.paper)
+            binding.heroCard.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16f * density
+                setColor(
+                    ColorUtils.blendARGB(palette.paper, palette.shelfTop, 0.30f)
+                )
+                setStroke(
+                    (1.2f * density).toInt().coerceAtLeast(1),
+                    ColorUtils.setAlphaComponent(palette.inkSecondary, 150)
+                )
+            }
             loadCover(binding.ivCover, book)
 
             binding.btnContinue.setText(
@@ -138,7 +177,8 @@ internal class ShelfAdapter(
                 palette = ShelfPalettes.current(),
                 showUnread = AppConfig.showUnread,
                 onClick = onSpineClick,
-                onLongClick = onSpineLongClick
+                onLongClick = onSpineLongClick,
+                onBandLongClick = onBandLongClick
             )
         }
     }
@@ -177,7 +217,13 @@ internal class ShelfAdapter(
                                     a.rotationDeg == b.rotationDeg &&
                                     a.selected == b.selected &&
                                     a.leadingBookend == b.leadingBookend &&
+                                    a.trailingBookend == b.trailingBookend &&
                                     a.leadingGapPx == b.leadingGapPx &&
+                                    a.collisionWidthPx == b.collisionWidthPx &&
+                                    a.viewOffsetXPx == b.viewOffsetXPx &&
+                                    a.bottomLiftPx == b.bottomLiftPx &&
+                                    a.bandKey == b.bandKey &&
+                                    a.bandName == b.bandName &&
                                     sameSpineContent(a.book, b.book)
                             }
                     }

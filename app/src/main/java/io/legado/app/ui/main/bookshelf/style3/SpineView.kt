@@ -15,6 +15,7 @@ import android.graphics.drawable.Drawable
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.AttributeSet
+import android.view.MotionEvent
 import android.view.View
 import androidx.core.graphics.ColorUtils
 import com.bumptech.glide.Glide
@@ -33,13 +34,16 @@ internal class SpineView @JvmOverloads constructor(
 
     private val density = resources.displayMetrics.density
     private val corner = 2.5f * density
-    private val titleTypeface = Typeface.create("serif", Typeface.NORMAL)
+    private val titleTypeface = Typeface.create("serif", Typeface.BOLD)
 
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pressedPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val transitionGrayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(126, 129, 134)
+    }
     private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val selectionBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -59,12 +63,18 @@ internal class SpineView @JvmOverloads constructor(
     private val checkPath = Path()
     private val imageMatrix = Matrix()
     private val selectionRect = RectF()
-
+    var transitionGrayAlpha: Float = 0f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            invalidate()
+        }
     private var baseColor = 0
     private var textColor = 0
     private var accentColor = 0
     private var isEInk = false
     private var isSelected = false
+    private var isCustomSpine = false
+    private var hasGroupBand = false
     private var title = ""
     private var titleCjk = true
     private var hasUnread = false
@@ -77,17 +87,26 @@ internal class SpineView @JvmOverloads constructor(
     private var customSpinePath: String? = null
     private var customSpineBitmap: Bitmap? = null
     private var customSpineTarget: CustomTarget<Bitmap>? = null
+    private var groupBandLongClick: ((Long) -> Unit)? = null
+    private var onBandPressChanged: ((Long, Boolean) -> Unit)? = null
+    private var bandKey: Long? = null
+    private var isBandPressed = false
+    private var touchDownY = 0f
 
     fun bind(
         spec: SpineSpec,
         palette: ShelfPalette,
         showUnread: Boolean,
-        onClick: (Book) -> Unit,
-        onLongClick: (Book) -> Unit
+        onClick: (Book, View) -> Unit,
+        onLongClick: (Book) -> Unit,
+        onBandLongClick: ((Long) -> Unit)? = null,
+        onBandPressChanged: ((Long, Boolean) -> Unit)? = null
     ) {
         isEInk = palette.isEInk
         isSelected = spec.selected
         val book = spec.book
+        isCustomSpine = !book.customSpineUrl.isNullOrBlank()
+        hasGroupBand = spec.bandKey != null
         title = book.name.trim().ifEmpty { context.getString(R.string.shelf_untitled) }
         titleCjk = ShelfMath.isCjkDominant(title)
         val index = ShelfMath.spineColorIndex(spec.key, palette.spineColors.size)
@@ -98,9 +117,20 @@ internal class SpineView @JvmOverloads constructor(
         contentDescription = if (book.author.isBlank()) title else "$title ${book.author}"
         isClickable = true
         isFocusable = true
-        setOnClickListener { onClick(book) }
+        groupBandLongClick = onBandLongClick
+        this.onBandPressChanged = onBandPressChanged
+        bandKey = spec.bandKey
+        isBandPressed = false
+        setOnClickListener { onClick(book, this@SpineView) }
         setOnLongClickListener {
-            onLongClick(book)
+            val groupBandKey = bandKey
+            if (groupBandKey != null && groupBandLongClick != null && isInGroupBand(touchDownY)) {
+                clearBandPress()
+                isPressed = false
+                groupBandLongClick?.invoke(groupBandKey)
+            } else {
+                onLongClick(book)
+            }
             true
         }
         loadCustomSpine(book.customSpineUrl)
@@ -114,7 +144,6 @@ internal class SpineView @JvmOverloads constructor(
         customSpineTarget?.let { Glide.with(this).clear(it) }
         customSpineTarget = null
         customSpineBitmap = null
-        textColor = ShelfPalettes.textColorForSpine(baseColor)
         customSpinePath = path
         if (path == null) return
         val file = File(path)
@@ -123,14 +152,12 @@ internal class SpineView @JvmOverloads constructor(
             override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
                 if (customSpinePath != path) return
                 customSpineBitmap = resource
-                textColor = ShelfPalettes.textColorForSpine(titleAreaAverageColor(resource))
                 invalidate()
             }
 
             override fun onLoadCleared(placeholder: Drawable?) {
                 if (customSpinePath == path) {
                     customSpineBitmap = null
-                    textColor = ShelfPalettes.textColorForSpine(baseColor)
                     invalidate()
                 }
             }
@@ -143,32 +170,39 @@ internal class SpineView @JvmOverloads constructor(
             .into(target)
     }
 
-    private fun titleAreaAverageColor(bitmap: Bitmap): Int {
-        val sampleWidth = 16
-        val sampleHeight = 16
-        val sample = Bitmap.createScaledBitmap(bitmap, sampleWidth, sampleHeight, true)
-        val left = (sampleWidth * 0.18f).toInt().coerceAtLeast(0)
-        val right = (sampleWidth * 0.82f).toInt().coerceAtMost(sampleWidth)
-        val top = (sampleHeight * 0.12f).toInt().coerceAtLeast(0)
-        val bottom = (sampleHeight * 0.88f).toInt().coerceAtMost(sampleHeight)
-        var red = 0
-        var green = 0
-        var blue = 0
-        var count = 0
-        for (y in top until bottom) {
-            for (x in left until right) {
-                val color = sample.getPixel(x, y)
-                red += Color.red(color)
-                green += Color.green(color)
-                blue += Color.blue(color)
-                count++
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchDownY = event.y
+                val key = bandKey
+                if (key != null && isInGroupBand(event.y)) {
+                    isBandPressed = true
+                    onBandPressChanged?.invoke(key, true)
+                }
             }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (isBandPressed && !isInGroupBand(event.y)) {
+                    clearBandPress()
+                }
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> clearBandPress()
         }
-        if (sample !== bitmap) {
-            sample.recycle()
-        }
-        if (count == 0) return Color.GRAY
-        return Color.rgb(red / count, green / count, blue / count)
+        return super.onTouchEvent(event)
+    }
+
+    private fun clearBandPress() {
+        if (!isBandPressed) return
+        isBandPressed = false
+        bandKey?.let { onBandPressChanged?.invoke(it, false) }
+    }
+
+    private fun isInGroupBand(y: Float): Boolean {
+        if (!hasGroupBand) return false
+        val bandCenter = height - ShelfMetrics.BAND_CENTER_FROM_BASELINE_DP * density
+        val halfBand = (ShelfMetrics.BAND_HEIGHT_DP / 2f + 2f) * density
+        return y in (bandCenter - halfBand)..(bandCenter + halfBand)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -182,11 +216,18 @@ internal class SpineView @JvmOverloads constructor(
         if (w <= 0f || h <= 0f) return
         val badgeArea = if (hasUnread) 17f * density else 0f
         titleTop = 11f * density + badgeArea
-        titleBottom = h - 10f * density
+        val bandReserve = if (hasGroupBand) {
+            (ShelfMetrics.BAND_CENTER_FROM_BASELINE_DP +
+                ShelfMetrics.BAND_HEIGHT_DP / 2f +
+                ShelfMetrics.BAND_TITLE_GAP_DP) * density
+        } else {
+            10f * density
+        }
+        titleBottom = h - bandReserve
         if (titleBottom <= titleTop + 4f * density) {
             titleBottom = h - 4f * density
         }
-        titlePaint.textSize = 11.5f * density
+        titlePaint.textSize = 13f * density
         titlePaint.typeface = titleTypeface
         if (titleCjk) {
             val lineHeight = titlePaint.textSize * 1.13f
@@ -229,6 +270,7 @@ internal class SpineView @JvmOverloads constructor(
         val customBitmap = customSpineBitmap
         if (customBitmap != null) {
             drawCustomImage(canvas, customBitmap, w, h)
+            drawCustomEdgeShading(canvas, w, h)
         } else {
             drawDefaultBackground(canvas, w, h)
         }
@@ -277,41 +319,42 @@ internal class SpineView @JvmOverloads constructor(
             canvas.drawPath(checkPath, checkPaint)
         }
 
-        titlePaint.color = textColor
-        if (customBitmap != null) {
-            val shadowColor = if (ColorUtils.calculateLuminance(textColor) > 0.5) {
-                Color.argb(165, 0, 0, 0)
-            } else {
-                Color.argb(150, 255, 255, 255)
-            }
-            titlePaint.setShadowLayer(2f * density, 0f, 1f * density, shadowColor)
-        } else {
+        if (!isCustomSpine) {
+            titlePaint.color = textColor
             titlePaint.clearShadowLayer()
-        }
-        if (titleCjk) {
-            var y = stackedStartY
-            for (char in stackedChars) {
-                canvas.drawText(char, w / 2f, y, titlePaint)
-                y += stackedLineHeight
+            if (titleCjk) {
+                var y = stackedStartY
+                for (char in stackedChars) {
+                    canvas.drawText(char, w / 2f, y, titlePaint)
+                    y += stackedLineHeight
+                }
+            } else if (rotatedTitle.isNotEmpty()) {
+                val cx = w / 2f
+                val cy = (titleTop + titleBottom) / 2f
+                canvas.save()
+                canvas.rotate(90f, cx, cy)
+                val baseline = cy - (titlePaint.ascent() + titlePaint.descent()) / 2f
+                // titlePaint is center-aligned; drawing at cx keeps the rotated title centered.
+                canvas.drawText(rotatedTitle, cx, baseline, titlePaint)
+                canvas.restore()
             }
-        } else if (rotatedTitle.isNotEmpty()) {
-            val cx = w / 2f
-            val cy = (titleTop + titleBottom) / 2f
-            canvas.save()
-            canvas.rotate(90f, cx, cy)
-            val textWidth = titlePaint.measureText(rotatedTitle)
-            val baseline = cy - (titlePaint.ascent() + titlePaint.descent()) / 2f
-            canvas.drawText(rotatedTitle, cx - textWidth / 2f, baseline, titlePaint)
-            canvas.restore()
-        }
-        if (customBitmap != null) {
-            titlePaint.clearShadowLayer()
         }
 
-        if (isPressed) {
+        if (isPressed && !isBandPressed) {
             pressedPaint.color = Color.argb(40, 255, 255, 255)
             canvas.drawPath(path, pressedPaint)
         }
+
+        val grayAlpha = (transitionGrayAlpha * 255f).toInt()
+        if (grayAlpha > 0) {
+            transitionGrayPaint.alpha = grayAlpha
+            canvas.drawPath(path, transitionGrayPaint)
+            transitionGrayPaint.alpha = 255
+        }
+    }
+
+    fun setTransitionGray(alpha: Float) {
+        transitionGrayAlpha = alpha
     }
 
     private fun drawDefaultBackground(canvas: Canvas, w: Float, h: Float) {
@@ -356,6 +399,37 @@ internal class SpineView @JvmOverloads constructor(
         imageMatrix.setScale(scale, scale)
         imageMatrix.postTranslate((w - bw * scale) / 2f, (h - bh * scale) / 2f)
         canvas.drawBitmap(bitmap, imageMatrix, imagePaint)
+    }
+
+    /**
+     * 自定义书脊图片会盖掉默认书脊的渐变高光/阴影，这里补回同样的侧边阴影与上下压线，
+     * 让自定义书脊仍有立体的书本厚度。
+     */
+    private fun drawCustomEdgeShading(canvas: Canvas, w: Float, h: Float) {
+        backgroundPaint.shader = LinearGradient(
+            0f, 0f, w * 0.42f, 0f,
+            Color.argb(26, 255, 255, 255),
+            Color.TRANSPARENT,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w * 0.42f, h, backgroundPaint)
+        backgroundPaint.shader = LinearGradient(
+            w * 0.62f, 0f, w, 0f,
+            Color.TRANSPARENT,
+            Color.argb(72, 0, 0, 0),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(w * 0.62f, 0f, w, h, backgroundPaint)
+
+        linePaint.color = Color.argb(44, 255, 255, 255)
+        canvas.drawRect(0f, 6.5f * density, w, 8f * density, linePaint)
+        linePaint.color = Color.argb(64, 0, 0, 0)
+        canvas.drawRect(0f, h - 8f * density, w, h - 6.5f * density, linePaint)
+        linePaint.color = Color.argb(38, 255, 255, 255)
+        canvas.drawRect(1.1f * density, 0f, 2f * density, h, linePaint)
+        linePaint.color = Color.argb(68, 0, 0, 0)
+        canvas.drawRect(w - 2.1f * density, 0f, w - 1.2f * density, h, linePaint)
+        linePaint.color = Color.WHITE
     }
 
     override fun drawableStateChanged() {

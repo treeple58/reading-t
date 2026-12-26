@@ -45,6 +45,19 @@ class CoverImageView @JvmOverloads constructor(
     private var author: String? = null
     private var nameHeight = 0f
     private var authorHeight = 0f
+    private val transitionGrayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(126, 129, 134)
+    }
+    var transitionGrayAlpha: Float = 0f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            invalidate()
+        }
+
+    fun setTransitionGray(alpha: Float) {
+        transitionGrayAlpha = alpha
+    }
+
     private val namePaint by lazy {
         val textPaint = TextPaint()
         textPaint.typeface = Typeface.DEFAULT_BOLD
@@ -110,6 +123,15 @@ class CoverImageView @JvmOverloads constructor(
         if (defaultCover && !isInEditMode) {
             drawNameAuthor(canvas)
         }
+        drawTransitionGray(canvas)
+    }
+
+    private fun drawTransitionGray(canvas: Canvas) {
+        val alpha = (transitionGrayAlpha * 255f).toInt()
+        if (alpha <= 0) return
+        transitionGrayPaint.alpha = alpha
+        canvas.drawRect(0f, 0f, viewWidth, viewHeight, transitionGrayPaint)
+        transitionGrayPaint.alpha = 255
     }
 
     private fun drawNameAuthor(canvas: Canvas) {

@@ -1,7 +1,11 @@
 package io.legado.app.ui.main.bookshelf.style3
 
 import io.legado.app.data.entities.Book
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 internal data class SpineSpec(
     val book: Book,
@@ -11,7 +15,13 @@ internal data class SpineSpec(
     val key: String,
     val selected: Boolean = false,
     val leadingBookend: Boolean = false,
-    val leadingGapPx: Int = 0
+    val trailingBookend: Boolean = false,
+    val leadingGapPx: Int = 0,
+    val collisionWidthPx: Int = widthPx,
+    val viewOffsetXPx: Int = 0,
+    val bottomLiftPx: Int = 0,
+    val bandKey: Long? = null,
+    val bandName: String? = null
 )
 
 internal object ShelfMetrics {
@@ -20,12 +30,20 @@ internal object ShelfMetrics {
     const val SPINE_HEIGHT_JITTER_DP = 4
     const val SPINE_MIN_WIDTH_DP = 36
     const val SPINE_MAX_WIDTH_DP = 56
+    const val SPINE_THIN_SCALE = 0.80f
+    const val SPINE_THIN_MIN_WIDTH_DP = 30
+    const val SPINE_THIN_MAX_WIDTH_DP = 46
     const val CUSTOM_SPINE_WIDTH_DP = 44
-    const val SPINE_GAP_DP = 2
+    const val CUSTOM_SPINE_MIN_SCALE = 0.5f
+    const val CUSTOM_SPINE_MAX_SCALE = 1.5f
+    const val SPINE_GAP_DP = 1
     const val GROUP_GAP_DP = 18
     const val BOOKEND_WIDTH_DP = 12
     const val BOOKEND_HEIGHT_RATIO = 0.5f
-    const val GROUP_LEAN_DEGREES = -6f
+    const val UNGROUPED_LEAN_DEGREES = -9f
+    const val BAND_HEIGHT_DP = 20f
+    const val BAND_CENTER_FROM_BASELINE_DP = 30f
+    const val BAND_TITLE_GAP_DP = 2f
     const val ROW_HEIGHT_DP = 194
     const val BOARD_HEIGHT_DP = 12
     const val BOARD_SHADOW_DP = 16
@@ -59,10 +77,43 @@ internal object ShelfMath {
             .coerceIn(ShelfMetrics.SPINE_MIN_WIDTH_DP, ShelfMetrics.SPINE_MAX_WIDTH_DP)
     }
 
+    fun scaledSpineWidthDp(baseWidthDp: Int, scale: Float): Int {
+        val clamped = scale.coerceIn(
+            ShelfMetrics.CUSTOM_SPINE_MIN_SCALE,
+            ShelfMetrics.CUSTOM_SPINE_MAX_SCALE
+        )
+        return (baseWidthDp * clamped).roundToInt().coerceAtLeast(1)
+    }
+
+    fun spineWidthDp(title: String, key: String, thin: Boolean): Int {
+        val rawWidth = spineWidthDp(title) + spineWidthJitterDp(key)
+        val scale = if (thin) ShelfMetrics.SPINE_THIN_SCALE else 1f
+        val minWidth = if (thin) {
+            ShelfMetrics.SPINE_THIN_MIN_WIDTH_DP
+        } else {
+            ShelfMetrics.SPINE_MIN_WIDTH_DP
+        }
+        val maxWidth = if (thin) {
+            ShelfMetrics.SPINE_THIN_MAX_WIDTH_DP
+        } else {
+            ShelfMetrics.SPINE_MAX_WIDTH_DP
+        }
+        return (rawWidth * scale).roundToInt().coerceIn(minWidth, maxWidth)
+    }
+
     fun heightJitterDp(key: String): Int {
         val hash = key.hashCode()
         return ((hash ushr 13) and 0xFF) % (ShelfMetrics.SPINE_HEIGHT_JITTER_DP * 2 + 1) -
             ShelfMetrics.SPINE_HEIGHT_JITTER_DP
+    }
+
+    /**
+     * 在书名长度决定的宽度上叠加一点确定性的厚度差，
+     * 让书脊不只是高度不同，同时仍保持在统一的书脊宽度范围内。
+     */
+    fun spineWidthJitterDp(key: String): Int {
+        val hash = key.hashCode()
+        return ((hash ushr 21) and 0xFF) % 7 - 3
     }
 
     fun tiltDegrees(key: String): Float {
@@ -75,6 +126,29 @@ internal object ShelfMath {
     fun spineColorIndex(key: String, count: Int): Int {
         if (count <= 0) return 0
         return Math.floorMod(key.hashCode(), count)
+    }
+
+    /**
+     * 书脊绕底部中心旋转后，实际外接矩形向左伸出的部分。
+     * 当前只使用负角度（最左/最右书向左斜靠），正值按 0 处理。
+     */
+    fun leaningLeftOverhangPx(widthPx: Int, heightPx: Int, rotationDeg: Float): Int {
+        if (rotationDeg >= 0f) return 0
+        val radians = Math.toRadians(rotationDeg.toDouble())
+        val sinAbs = abs(sin(radians))
+        val cosine = cos(radians)
+        val overhang = heightPx * sinAbs - widthPx / 2.0 * (1.0 - cosine)
+        return ceil(overhang).toInt().coerceAtLeast(0)
+    }
+
+    /**
+     * 书脊绕底部中心旋转后，最低的底角会落到原底边以下；
+     * 布局时把整本书上提这个距离，旋转后的外接矩形才不会压进书架板。
+     */
+    fun leaningBottomLiftPx(widthPx: Int, rotationDeg: Float): Int {
+        if (rotationDeg == 0f) return 0
+        val radians = Math.toRadians(rotationDeg.toDouble())
+        return ceil(widthPx / 2.0 * abs(sin(radians))).toInt().coerceAtLeast(0)
     }
 
     fun isCjkDominant(text: String): Boolean {

@@ -120,7 +120,10 @@ data class Book(
     var readConfig: ReadConfig? = null,
     //同步时间
     @ColumnInfo(defaultValue = "0")
-    var syncTime: Long = 0L
+    var syncTime: Long = 0L,
+    // 自定义书脊宽度缩放比例
+    @ColumnInfo(defaultValue = "1")
+    var customSpineScale: Float = 1f
 ) : Parcelable, BaseBook {
 
     override fun equals(other: Any?): Boolean {
@@ -354,6 +357,7 @@ data class Book(
         newBook.order = order
         newBook.customCoverUrl = customCoverUrl
         newBook.customSpineUrl = customSpineUrl
+        newBook.customSpineScale = customSpineScale
         newBook.customIntro = customIntro
         newBook.customTag = customTag
         newBook.canUpdate = canUpdate
@@ -376,11 +380,13 @@ data class Book(
         }
     }
 
-    fun delete() {
+    fun delete(cleanArt: Boolean = true) {
         if (ReadBook.book?.bookUrl == bookUrl) {
             ReadBook.book = null
         }
-        BookArtFiles.deleteForBook(this)
+        if (cleanArt) {
+            BookArtFiles.deleteForBook(this)
+        }
         appDb.bookDao.delete(this)
     }
 

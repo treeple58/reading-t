@@ -267,6 +267,7 @@ fun Book.updateTo(newBook: Book): Book {
     newBook.order = order
     newBook.customCoverUrl = customCoverUrl
     newBook.customSpineUrl = customSpineUrl
+    newBook.customSpineScale = customSpineScale
     newBook.customIntro = customIntro
     newBook.customTag = customTag
     newBook.canUpdate = canUpdate

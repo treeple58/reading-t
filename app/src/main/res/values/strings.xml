@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--App-->
-    <string name="app_name">Legado</string>
+    <string name="app_name">阅读-T</string>
     <string name="app_name_a">Legado·A</string>
     <string name="receiving_shared_label">Legado·search</string>
     <string name="tip_perm_request_storage">Legado needs storage access to find and read books. please go "App Settings" to allow "Storage permission".</string>
@@ -586,6 +586,16 @@
     <string name="group_manage">Group management</string>
     <string name="group_select">Group selection</string>
     <string name="group_edit">Group editing</string>
+    <string name="t_manage">T management</string>
+    <string name="t_manage_summary">Spines and other appearance settings</string>
+    <string name="spine_settings">Spines</string>
+    <string name="spine_thin">Thin spines</string>
+    <string name="spine_thin_summary">On for thin spines, off for thick spines</string>
+    <string name="novelflow_settings">Display</string>
+    <string name="novelflow_title">NovelFlow Cover Flow</string>
+    <string name="novelflow_summary">Automatically enter cover flow in landscape and restore the previous screen in portrait</string>
+    <string name="novelflow_all_books">All books</string>
+    <string name="novelflow_detail">Details</string>
     <string name="move_to_group">Move to group</string>
     <string name="add_group">Add to Groups</string>
     <string name="remove_group">Remove from Groups</string>
@@ -685,6 +695,9 @@
     <string name="title_hide">Hide</string>
     <string name="add_to_group">Add to Group</string>
     <string name="save_image">Save image</string>
+    <string name="save_cover">Save cover</string>
+    <string name="save_image_success">Saved to gallery</string>
+    <string name="save_image_failed">Save failed: %1$s</string>
     <string name="no_default_path">No default path</string>
     <string name="change_group">Group settings</string>
     <string name="view_toc">View Chapters</string>
@@ -762,6 +775,11 @@
     <string name="restore_ignore_summary">Ignore some contents while restoring</string>
     <string name="read_config">Reading interface settings</string>
     <string name="group_name">Group name</string>
+    <string name="group_books_in_group">Group books (%1$d)</string>
+    <string name="group_books_add">Add</string>
+    <string name="group_book_remove">Remove</string>
+    <string name="group_add_books">Add books</string>
+    <string name="group_no_books_to_add">No books to add</string>
     <string name="note_content">Remarks section</string>
     <string name="replace_enable_default_t">Enable replace rule by default</string>
     <string name="replace_enable_default_s">For new added books</string>
@@ -1240,7 +1258,6 @@
     <string name="book_info_detail_title">Book details</string>
     <string name="book_info_untitled">Untitled book</string>
     <string name="book_info_unknown_author">Unknown author</string>
-    <string name="book_info_contents_kicker">02 / CONTENTS</string>
     <string name="book_info_chapter_progress">Chapter %1$d%%</string>
     <string name="book_info_order_asc">Ascending</string>
     <string name="book_info_order_desc">Descending</string>
@@ -1248,6 +1265,7 @@
     <string name="book_info_last_read">Last read</string>
     <string name="book_info_progress_unread">Not started</string>
     <string name="book_info_progress_read_to">Reading %1$s</string>
+    <string name="book_info_progress_read_to_prefix">Read to</string>
     <string name="book_info_status_local">Local</string>
     <string name="book_info_status_online">Online</string>
     <string name="book_info_toc_count">%1$d volumes · %2$d items</string>
@@ -1259,15 +1277,26 @@
     <string name="book_art_title">Customize spine &amp; cover</string>
     <string name="book_art_cover_label">Cover</string>
     <string name="book_art_spine_label">Spine</string>
+    <string name="book_art_spine_scale">Spine scale</string>
+    <string name="book_art_spine_scale_value">%1$d%%</string>
+    <string name="book_art_spine_scale_summary">Drag to resize default and custom spine width</string>
     <string name="book_art_pick_cover">Choose cover image</string>
     <string name="book_art_pick_spine">Choose spine image</string>
     <string name="book_art_reset_cover">Restore default cover</string>
+    <string name="book_art_simple_cover">Use simple cover</string>
+    <string name="book_art_simple_cover_failed">Failed to generate simple cover</string>
     <string name="book_art_reset_spine">Restore default spine</string>
     <string name="book_art_crop_cover">Crop cover</string>
     <string name="book_art_crop_spine">Crop spine</string>
-    <string name="book_art_spine_tip">The spine title is added automatically. You can send the cover to Doubao with the prompt “请为这个封面设计一个1:3.5的书脊，不要包含书名。” and save the result without a watermark.</string>
+    <string name="book_art_spine_tip">Note: no title is added to the spine automatically. You can send the cover to Doubao with the prompt “请为这个封面设计一个1:3.5的书脊，保留原有书名和作者。” and use the generated spine.</string>
+    <string name="book_art_spine_tip_copy">Tap to copy</string>
+    <string name="book_art_spine_copy_prompt">请为这个封面设计一个1:3.5的书脊，保留原有书名和作者。</string>
     <string name="book_art_not_found">Book not found.</string>
     <string name="book_art_crop_failed">Could not crop the image.</string>
     <string name="book_art_save_failed">Save failed: %1$s</string>
+    <string name="shelf_custom_art_single">Select only one book</string>
     <string name="shelf_selected_count">%1$d selected</string>
+    <string name="shelf_read_to">Read to: %1$s</string>
+    <string name="shelf_chapter_number">Chapter %1$d · %2$s</string>
+    <string name="cover_flow_empty">The bookshelf is empty</string>
 </resources>

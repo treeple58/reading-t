@@ -241,7 +241,7 @@ class ReadMangaViewModel(application: Application) : BaseViewModel(application) 
             //换源中
             ReadManga.book?.migrateTo(book, toc)
             book.removeType(BookType.updateError)
-            ReadManga.book?.delete()
+            ReadManga.book?.delete(cleanArt = false)
             appDb.bookDao.insert(book)
             appDb.bookChapterDao.insert(*toc.toTypedArray())
             ReadManga.resetData(book)

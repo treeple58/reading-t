@@ -2,10 +2,13 @@ package io.legado.app.ui.book.info
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -22,6 +25,7 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.databinding.ActivityBookInfoBinding
+import io.legado.app.databinding.ViewBookInfoLandscapeInfoBinding
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.book.addType
@@ -132,7 +136,12 @@ class BookInfoActivity :
     private var editMenuItem: MenuItem? = null
     private var detailEntered = false
     private val palette by lazy { BookInfoPalettes.current() }
+    private val isLandscape by lazy {
+        resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    }
     private var infoAdapter: BookInfoAdapter? = null
+    private var tocAdapter: BookInfoAdapter? = null
+    private var landscapeInfoBinding: ViewBookInfoLandscapeInfoBinding? = null
     private var chapters: List<BookChapter> = emptyList()
     private var tocLoading = true
     private var tocError: String? = null
@@ -152,19 +161,42 @@ class BookInfoActivity :
         setupCenteredTitle()
         binding.refreshLayout.setColorSchemeColors(palette.accent)
         binding.refreshLayout.setProgressBackgroundColorSchemeColor(palette.surfaceRaised)
+        binding.refreshInfoLayout.setColorSchemeColors(palette.accent)
+        binding.refreshInfoLayout.setProgressBackgroundColorSchemeColor(palette.surfaceRaised)
         binding.flAction.setBackgroundColor(palette.background)
         binding.flAction.applyNavigationBarPadding(true)
         binding.flAction.translationY = 12f * resources.displayMetrics.density
         configureActionButtons()
-        infoAdapter = BookInfoAdapter(palette, this).also {
-            binding.rvContent.layoutManager = LinearLayoutManager(this)
-            binding.rvContent.adapter = it
-            binding.rvContent.addItemDecoration(BookInfoDividerDecoration(this, palette))
+        if (isLandscape) {
+            binding.refreshLayout.visibility = View.GONE
+            binding.landscapeContent.visibility = View.VISIBLE
+            binding.flAction.visibility = View.GONE
+            binding.landscapeContent.applyNavigationBarPadding(true)
+            binding.viewSplitDivider.setBackgroundColor(palette.divider)
+            val info = ViewBookInfoLandscapeInfoBinding.inflate(
+                layoutInflater,
+                binding.landscapeInfoContainer,
+                true
+            )
+            landscapeInfoBinding = info
+            setupLandscapeInfo(info)
+            tocAdapter = BookInfoAdapter(palette, this).also {
+                binding.rvTocContent.layoutManager = LinearLayoutManager(this)
+                binding.rvTocContent.adapter = it
+                binding.rvTocContent.addItemDecoration(BookInfoDividerDecoration(this, palette))
+            }
+        } else {
+            binding.refreshLayout.visibility = View.VISIBLE
+            binding.landscapeContent.visibility = View.GONE
+            binding.flAction.visibility = View.VISIBLE
+            infoAdapter = BookInfoAdapter(palette, this).also {
+                binding.rvContent.layoutManager = LinearLayoutManager(this)
+                binding.rvContent.adapter = it
+                binding.rvContent.addItemDecoration(BookInfoDividerDecoration(this, palette))
+            }
         }
-        binding.refreshLayout.setOnRefreshListener {
-            binding.refreshLayout.isRefreshing = false
-            refreshBook()
-        }
+        binding.refreshLayout.setOnRefreshListener { refreshFromGesture() }
+        binding.refreshInfoLayout.setOnRefreshListener { refreshFromGesture() }
         viewModel.bookData.observe(this) { showBook(it) }
         viewModel.chapterListData.observe(this) {
             chapters = it
@@ -183,27 +215,33 @@ class BookInfoActivity :
         }
         viewModel.waitDialogData.observe(this) { upWaitDialogStatus(it) }
         viewModel.initData(intent)
-        binding.tvRead.setOnClickListener {
-            viewModel.getBook()?.let { book ->
-                if (book.isWebFile) {
-                    showWebFileDownloadAlert {
-                        readBook(it)
-                    }
-                } else {
-                    readBook(book)
+        binding.tvRead.setOnClickListener { readCurrentBook() }
+        binding.tvLandscapeRead.setOnClickListener { readCurrentBook() }
+        binding.tvShelf.setOnClickListener { toggleShelf() }
+        binding.tvLandscapeShelf.setOnClickListener { toggleShelf() }
+    }
+
+    private fun readCurrentBook() {
+        viewModel.getBook()?.let { book ->
+            if (book.isWebFile) {
+                showWebFileDownloadAlert {
+                    readBook(it)
                 }
+            } else {
+                readBook(book)
             }
         }
-        binding.tvShelf.setOnClickListener {
-            viewModel.getBook()?.let { book ->
-                if (viewModel.inBookshelf) {
-                    deleteBook()
-                } else if (book.isWebFile) {
-                    showWebFileDownloadAlert()
-                } else {
-                    viewModel.addToBookshelf {
-                        upTvBookshelf()
-                    }
+    }
+
+    private fun toggleShelf() {
+        viewModel.getBook()?.let { book ->
+            if (viewModel.inBookshelf) {
+                deleteBook()
+            } else if (book.isWebFile) {
+                showWebFileDownloadAlert()
+            } else {
+                viewModel.addToBookshelf {
+                    upTvBookshelf()
                 }
             }
         }
@@ -340,6 +378,12 @@ class BookInfoActivity :
         }
     }
 
+    private fun refreshFromGesture() {
+        binding.refreshLayout.isRefreshing = false
+        binding.refreshInfoLayout.isRefreshing = false
+        refreshBook()
+    }
+
     private fun refreshBook() {
         tocLoading = true
         tocError = null
@@ -388,17 +432,92 @@ class BookInfoActivity :
     }
 
     private fun configureActionButtons() {
-        binding.tvShelf.setTextColor(palette.primary)
-        binding.tvShelf.background = pressedBackground(
-            this, palette.surface, palette.pressed, 14f, palette.divider
+        fun styleShelf(view: TextView) {
+            view.setTextColor(palette.primary)
+            view.background = pressedBackground(
+                this, palette.surface, palette.pressed, 14f, palette.divider
+            )
+        }
+
+        fun styleRead(view: TextView) {
+            view.setTextColor(palette.accent)
+            view.background = pressedBackground(
+                this,
+                androidx.core.graphics.ColorUtils.setAlphaComponent(palette.accent, 38),
+                androidx.core.graphics.ColorUtils.setAlphaComponent(palette.accent, 72),
+                14f,
+                palette.accent,
+            )
+        }
+
+        styleShelf(binding.tvShelf)
+        styleShelf(binding.tvLandscapeShelf)
+        styleRead(binding.tvRead)
+        styleRead(binding.tvLandscapeRead)
+    }
+
+    private fun setupLandscapeInfo(info: ViewBookInfoLandscapeInfoBinding) {
+        val density = resources.displayMetrics.density
+        info.tvLandscapeName.setTextColor(palette.primary)
+        info.tvLandscapeAuthor.setTextColor(palette.secondary)
+        info.tvLandscapeTerms.setTextColor(palette.secondary)
+        info.tvLandscapeProgressCaption.setTextColor(palette.secondary)
+        info.tvLandscapeProgressChapter.setTextColor(palette.primary)
+        info.tvLandscapeChapterProgress.setTextColor(palette.secondary)
+
+        val actionBackground = pressedBackground(
+            this, palette.surface, palette.pressed, 18f, palette.divider
         )
-        binding.tvRead.setTextColor(palette.accent)
-        binding.tvRead.background = pressedBackground(
-            this,
-            androidx.core.graphics.ColorUtils.setAlphaComponent(palette.accent, 38),
-            androidx.core.graphics.ColorUtils.setAlphaComponent(palette.accent, 72),
-            14f,
-            palette.accent,
+        info.tvLandscapeChangeSource.background = actionBackground
+        info.tvLandscapeChangeGroup.background =
+            actionBackground.constantState?.newDrawable()?.mutate()
+        info.tvLandscapeChangeSource.setTextColor(palette.primary)
+        info.tvLandscapeChangeGroup.setTextColor(palette.primary)
+        info.cardLandscapeProgress.background = roundedBackground(
+            palette.surface, 14f * density, palette.divider
+        )
+        info.pbLandscapeBookProgress.progressTintList = ColorStateList.valueOf(palette.accent)
+        info.pbLandscapeBookProgress.progressBackgroundTintList =
+            ColorStateList.valueOf(palette.track)
+        info.cardLandscapeCover.setCardBackgroundColor(palette.surfaceRaised)
+
+        info.cardLandscapeCover.setOnClickListener { onCoverClick() }
+        info.cardLandscapeCover.setOnLongClickListener {
+            onCoverLongClick()
+            true
+        }
+        info.ivLandscapeCover.setOnClickListener { onCoverClick() }
+        info.ivLandscapeCover.setOnLongClickListener {
+            onCoverLongClick()
+            true
+        }
+        info.tvLandscapeName.setOnClickListener { onTitleClick() }
+        info.tvLandscapeAuthor.setOnClickListener { onAuthorClick() }
+        info.tvLandscapeChangeSource.setOnClickListener { onChangeSource() }
+        info.tvLandscapeChangeGroup.setOnClickListener { onChangeGroup() }
+    }
+
+    private fun bindLandscapeInfo(
+        info: ViewBookInfoLandscapeInfoBinding,
+        item: BookInfoHeaderItem,
+    ) {
+        loadCover(info.ivLandscapeCover, item.book)
+        info.tvLandscapeName.text = item.book.name.trim().ifEmpty {
+            getString(R.string.book_info_untitled)
+        }
+        info.tvLandscapeAuthor.text = item.book.getRealAuthor().trim().ifEmpty {
+            getString(R.string.book_info_unknown_author)
+        }
+        info.tvLandscapeTerms.text = item.status
+        info.tvLandscapeTerms.visibility =
+            if (item.status.isNotBlank()) View.VISIBLE else View.GONE
+        info.tvLandscapeProgressCaption.text = item.progressCaption
+        info.tvLandscapeProgressCaption.visibility =
+            if (item.progressCaption.isNotBlank()) View.VISIBLE else View.GONE
+        info.tvLandscapeProgressChapter.text = item.progressChapter
+        info.pbLandscapeBookProgress.progress = item.chapterProgress
+        info.tvLandscapeChapterProgress.text = getString(
+            R.string.book_info_chapter_progress, item.chapterProgress
         )
     }
 
@@ -416,10 +535,12 @@ class BookInfoActivity :
     }
 
     private fun upTvBookshelf() {
-        binding.tvShelf.text = getString(
+        val label = getString(
             if (viewModel.inBookshelf) R.string.remove_from_bookshelf
             else R.string.add_to_bookshelf
         )
+        binding.tvShelf.text = label
+        binding.tvLandscapeShelf.text = label
         editMenuItem?.isVisible = viewModel.inBookshelf
         rebuildContent()
     }
@@ -442,19 +563,29 @@ class BookInfoActivity :
 
             else -> getString(R.string.book_info_toc_count_no_volume, tocChapterCount)
         }
-        val progressTitle = if (hasStarted) {
-            val title = currentBook.durChapterTitle
+        val currentChapterTitle = if (hasStarted) {
+            currentBook.durChapterTitle
                 ?.trim()
                 ?.takeIf { it.isNotEmpty() }
                 ?: chapters.firstOrNull { it.index == currentBook.durChapterIndex }?.title
-            if (title.isNullOrBlank()) {
-                getString(R.string.book_info_progress_unread)
-            } else {
-                getString(R.string.book_info_progress_read_to, title)
-            }
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
+        val hasReadTitle = currentChapterTitle != null
+        val progressTitle = if (hasReadTitle) {
+            getString(R.string.book_info_progress_read_to, currentChapterTitle)
         } else {
             getString(R.string.book_info_progress_unread)
         }
+        val progressCaption = if (hasReadTitle) {
+            getString(R.string.book_info_progress_read_to_prefix)
+        } else {
+            ""
+        }
+        val progressChapter = currentChapterTitle
+            ?: getString(R.string.book_info_progress_unread)
         val statusParts = LinkedHashSet<String>()
         currentBook.kind
             ?.splitNotBlank(",", "\n")
@@ -466,39 +597,50 @@ class BookInfoActivity :
             currentBook.originName.trim().takeIf { it.isNotEmpty() }?.let(statusParts::add)
         }
 
-        val items = mutableListOf<BookInfoItem>()
-        items += BookInfoHeaderItem(
+        val headerItem = BookInfoHeaderItem(
             book = currentBook,
             status = statusParts.joinToString(" · "),
             progressLabel = progressTitle,
+            progressCaption = progressCaption,
+            progressChapter = progressChapter,
             chapterProgress = chapterPercent,
+        )
+        val infoItems = listOf<BookInfoItem>(headerItem)
+        val tocItems = mutableListOf<BookInfoItem>()
+        tocItems += BookInfoTocHeaderItem(
             tocCount = tocCount,
             tocCountLabel = tocCountLabel,
             ascending = ascending,
             directoryAvailable = !currentBook.isWebFile,
+            showSectionLine = !isLandscape,
         )
 
         if (!currentBook.isWebFile) {
             when {
-                tocLoading && chapters.isEmpty() -> items += BookInfoStateItem(
+                tocLoading && chapters.isEmpty() -> tocItems += BookInfoStateItem(
                     BookInfoState.LOADING,
                     getString(R.string.book_info_toc_loading)
                 )
 
-                tocError != null && chapters.isEmpty() -> items += BookInfoStateItem(
+                tocError != null && chapters.isEmpty() -> tocItems += BookInfoStateItem(
                     BookInfoState.ERROR,
                     getString(R.string.error_get_chapter_list)
                 )
 
-                chapters.isEmpty() -> items += BookInfoStateItem(
+                chapters.isEmpty() -> tocItems += BookInfoStateItem(
                     BookInfoState.EMPTY,
                     getString(R.string.book_info_toc_empty)
                 )
 
-                else -> appendTocItems(items, currentBook, hasStarted)
+                else -> appendTocItems(tocItems, currentBook, hasStarted)
             }
         }
-        infoAdapter?.submitList(items.toList())
+        if (isLandscape) {
+            landscapeInfoBinding?.let { bindLandscapeInfo(it, headerItem) }
+            tocAdapter?.submitList(tocItems.toList())
+        } else {
+            infoAdapter?.submitList(infoItems + tocItems)
+        }
     }
 
     private fun appendTocItems(
@@ -591,18 +733,33 @@ class BookInfoActivity :
     }
 
     override fun loadCover(view: CoverImageView, book: Book) {
-        view.load(book.getDisplayCover(), book.name, book.author, false, book.origin)
+        view.load(
+            book.getDisplayCover(),
+            book.name,
+            book.author,
+            false,
+            book.origin
+        )
     }
 
     override fun onCoverClick() {
-        viewModel.getBook()?.let {
-            showDialogFragment(ChangeCoverDialog(it.name, it.author))
+        viewModel.getBook()?.let { book ->
+            book.getDisplayCover()?.takeIf { it.isNotBlank() }?.let { path ->
+                showDialogFragment(
+                    PhotoDialog(
+                        src = path,
+                        sourceOrigin = book.origin,
+                        saveLabelRes = R.string.save_cover,
+                        suggestedName = book.name
+                    )
+                )
+            }
         }
     }
 
     override fun onCoverLongClick() {
-        viewModel.getBook()?.getDisplayCover()?.takeIf { it.isNotBlank() }?.let { path ->
-            showDialogFragment(PhotoDialog(path))
+        viewModel.getBook()?.let {
+            showDialogFragment(ChangeCoverDialog(it.name, it.author))
         }
     }
 
@@ -641,7 +798,11 @@ class BookInfoActivity :
         if (chapters.isEmpty()) return
         ascending = !ascending
         rebuildContent()
-        binding.rvContent.scrollToPosition(0)
+        if (isLandscape) {
+            binding.rvTocContent.scrollToPosition(0)
+        } else {
+            binding.rvContent.scrollToPosition(0)
+        }
     }
 
     override fun onVolumeClick(chapter: BookChapter) {

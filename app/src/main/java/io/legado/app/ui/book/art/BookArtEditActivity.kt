@@ -2,12 +2,20 @@ package io.legado.app.ui.book.art
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.TextPaint
+import android.text.method.LinkMovementMethod
+import android.text.style.ClickableSpan
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.SeekBar
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
@@ -23,9 +31,11 @@ import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.main.bookshelf.style3.ShelfMath
+import io.legado.app.ui.main.bookshelf.style3.ShelfMetrics
 import io.legado.app.ui.main.bookshelf.style3.ShelfPalettes
 import io.legado.app.ui.main.bookshelf.style3.SpineSpec
 import io.legado.app.ui.main.bookshelf.style3.SpineView
+import io.legado.app.utils.sendToClip
 import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -33,6 +43,8 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.roundToInt
 
 class BookArtEditActivity : BaseActivity<ActivityBookArtEditBinding>() {
 
@@ -46,6 +58,7 @@ class BookArtEditActivity : BaseActivity<ActivityBookArtEditBinding>() {
     private var spineCleared = false
     private var cropDestination: File? = null
     private var spinePreview: SpineView? = null
+    private var spineScale = 1f
     private var saving = false
 
     private val selectImage = registerForActivityResult(HandleFileContract()) { result ->
@@ -105,13 +118,67 @@ class BookArtEditActivity : BaseActivity<ActivityBookArtEditBinding>() {
             coverCleared = true
             upPreview()
         }
+        binding.btnSimpleCover.setOnClickListener {
+            applySimpleCover()
+        }
         binding.btnResetSpine.setOnClickListener {
             spineTemp?.delete()
             spineTemp = null
             spineCleared = true
             upPreview()
         }
+        binding.seekSpineScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                spineScale = spineScaleFromProgress(progress)
+                updateSpineScaleText()
+                upPreview()
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        setupSpineTipLink()
         loadBook()
+    }
+
+    private fun setupSpineTipLink() {
+        val tip = getString(R.string.book_art_spine_tip)
+        val link = getString(R.string.book_art_spine_tip_copy)
+        val prompt = getString(R.string.book_art_spine_copy_prompt)
+        val text = SpannableStringBuilder(tip).append(" ").append(link)
+        val linkStart = tip.length + 1
+        text.setSpan(object : ClickableSpan() {
+            override fun onClick(widget: View) {
+                this@BookArtEditActivity.sendToClip(prompt)
+            }
+
+            override fun updateDrawState(ds: TextPaint) {
+                super.updateDrawState(ds)
+                ds.color = Color.parseColor("#4A90E2")
+                ds.isUnderlineText = true
+            }
+        }, linkStart, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        binding.tvSpineTip.text = text
+        binding.tvSpineTip.movementMethod = LinkMovementMethod.getInstance()
+        binding.tvSpineTip.highlightColor = Color.TRANSPARENT
+    }
+
+    private fun progressFromSpineScale(scale: Float): Int {
+        val range = ShelfMetrics.CUSTOM_SPINE_MAX_SCALE - ShelfMetrics.CUSTOM_SPINE_MIN_SCALE
+        return (((scale - ShelfMetrics.CUSTOM_SPINE_MIN_SCALE) / range) * 100f)
+            .roundToInt()
+            .coerceIn(0, 100)
+    }
+
+    private fun spineScaleFromProgress(progress: Int): Float {
+        val range = ShelfMetrics.CUSTOM_SPINE_MAX_SCALE - ShelfMetrics.CUSTOM_SPINE_MIN_SCALE
+        return ShelfMetrics.CUSTOM_SPINE_MIN_SCALE + progress / 100f * range
+    }
+
+    private fun updateSpineScaleText() {
+        binding.tvSpineScaleValue.text =
+            getString(R.string.book_art_spine_scale_value, (spineScale * 100f).roundToInt())
     }
 
     private fun loadBook() {
@@ -129,6 +196,12 @@ class BookArtEditActivity : BaseActivity<ActivityBookArtEditBinding>() {
                 return@launch
             }
             book = loaded
+            spineScale = loaded.customSpineScale.coerceIn(
+                ShelfMetrics.CUSTOM_SPINE_MIN_SCALE,
+                ShelfMetrics.CUSTOM_SPINE_MAX_SCALE
+            )
+            binding.seekSpineScale.progress = progressFromSpineScale(spineScale)
+            updateSpineScaleText()
             binding.btnPickCover.isEnabled = true
             binding.btnPickSpine.isEnabled = true
             upPreview()
@@ -176,6 +249,39 @@ class BookArtEditActivity : BaseActivity<ActivityBookArtEditBinding>() {
         upPreview()
     }
 
+    private fun applySimpleCover() {
+        val currentBook = book ?: return
+        val file = File(
+            cacheDir,
+            "book_art_simple_cover_${System.currentTimeMillis()}.jpg"
+        )
+        val generated = runCatching {
+            val bitmap = SimpleCoverGenerator.generate(
+                currentBook,
+                ShelfPalettes.current(),
+                getString(R.string.shelf_untitled)
+            )
+            try {
+                FileOutputStream(file).use { output ->
+                    check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)) {
+                        "compress failed"
+                    }
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        }
+        if (generated.isSuccess) {
+            coverTemp?.takeIf { it != file }?.delete()
+            coverTemp = file
+            coverCleared = false
+            upPreview()
+        } else {
+            file.delete()
+            toastOnUi(R.string.book_art_simple_cover_failed)
+        }
+    }
+
     private fun upPreview() {
         val currentBook = book ?: return
         val coverPath = when {
@@ -195,7 +301,21 @@ class BookArtEditActivity : BaseActivity<ActivityBookArtEditBinding>() {
             spineTemp != null -> spineTemp?.absolutePath
             else -> currentBook.customSpineUrl
         }
-        val previewBook = currentBook.copy(customSpineUrl = customSpinePath)
+        val density = resources.displayMetrics.density
+        val previewHeightPx = binding.spinePreviewContainer.layoutParams.height
+            .takeIf { it > 0 } ?: (252f * density).toInt()
+        val previewWidthPx = (72f * spineScale * density)
+            .roundToInt().coerceAtLeast(1)
+        binding.spinePreviewContainer.layoutParams.apply {
+            if (width != previewWidthPx) {
+                width = previewWidthPx
+                binding.spinePreviewContainer.layoutParams = this
+            }
+        }
+        val previewBook = currentBook.copy(
+            customSpineUrl = customSpinePath,
+            customSpineScale = spineScale
+        )
         val preview = spinePreview ?: SpineView(this).also {
             spinePreview = it
             binding.spinePreviewContainer.addView(
@@ -209,14 +329,14 @@ class BookArtEditActivity : BaseActivity<ActivityBookArtEditBinding>() {
         preview.bind(
             SpineSpec(
                 book = previewBook,
-                widthPx = binding.spinePreviewContainer.width,
-                heightPx = binding.spinePreviewContainer.height,
+                widthPx = previewWidthPx,
+                heightPx = previewHeightPx,
                 rotationDeg = 0f,
                 key = ShelfMath.bookKey(previewBook)
             ),
             ShelfPalettes.current(),
             showUnread = false,
-            onClick = {},
+            onClick = { _, _ -> },
             onLongClick = {}
         )
         val canResetCover = !coverCleared &&
@@ -272,6 +392,7 @@ class BookArtEditActivity : BaseActivity<ActivityBookArtEditBinding>() {
                     }
                     latest.customCoverUrl = newCover
                     latest.customSpineUrl = newSpine
+                    latest.customSpineScale = spineScale
                     appDb.bookDao.update(latest)
                 }
             }

@@ -8,6 +8,8 @@ object PreferKey {
     const val userAgent = "userAgent"
     const val showUnread = "showUnread"
     const val bookGroupStyle = "bookGroupStyle"
+    const val thinSpines = "thinSpines"
+    const val novelFlow = "novelFlow"
     const val useDefaultCover = "useDefaultCover"
     const val loadCoverOnlyWifi = "loadCoverOnlyWifi"
     const val coverShowName = "coverShowName"

@@ -1090,7 +1090,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 withContext(IO) {
                     ReadBook.book?.migrateTo(book, toc)
                     book.removeType(BookType.updateError)
-                    ReadBook.book?.delete()
+                    ReadBook.book?.delete(cleanArt = false)
                     appDb.bookDao.insert(book)
                 }
                 startActivityForBook(book)

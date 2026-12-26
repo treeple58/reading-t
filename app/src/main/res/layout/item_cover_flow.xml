@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <LinearLayout
+        android:id="@+id/cover_group"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <io.legado.app.ui.widget.image.CoverImageView
+            android:id="@+id/iv_cover"
+            android:layout_width="112dp"
+            android:layout_height="157dp"
+            android:scaleType="centerCrop" />
+
+        <io.legado.app.ui.main.bookshelf.coverflow.CoverReflectionView
+            android:id="@+id/reflection_frame"
+            android:layout_width="112dp"
+            android:layout_height="24dp"
+            android:layout_marginTop="4dp"
+            android:clipChildren="true"
+            android:clipToPadding="true"
+            android:importantForAccessibility="no">
+
+            <io.legado.app.ui.widget.image.CoverImageView
+                android:id="@+id/iv_reflection"
+                android:layout_width="112dp"
+                android:layout_height="157dp"
+                android:layout_gravity="top"
+                android:importantForAccessibility="no"
+                android:scaleType="centerCrop" />
+
+        </io.legado.app.ui.main.bookshelf.coverflow.CoverReflectionView>
+
+    </LinearLayout>
+
+</FrameLayout>

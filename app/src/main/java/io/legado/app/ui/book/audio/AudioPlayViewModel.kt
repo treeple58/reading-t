@@ -96,7 +96,7 @@ class AudioPlayViewModel(application: Application) : BaseViewModel(application) 
         execute {
             AudioPlay.book?.migrateTo(book, toc)
             book.removeType(BookType.updateError)
-            AudioPlay.book?.delete()
+            AudioPlay.book?.delete(cleanArt = false)
             appDb.bookDao.insert(book)
             AudioPlay.book = book
             AudioPlay.bookSource = source

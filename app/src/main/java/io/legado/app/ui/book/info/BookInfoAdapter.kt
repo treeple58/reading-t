@@ -18,6 +18,7 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.databinding.ItemBookInfoChapterBinding
 import io.legado.app.databinding.ItemBookInfoHeaderBinding
 import io.legado.app.databinding.ItemBookInfoStateBinding
+import io.legado.app.databinding.ItemBookInfoTocHeaderBinding
 import io.legado.app.ui.widget.image.CoverImageView
 
 internal sealed interface BookInfoItem
@@ -26,11 +27,17 @@ internal data class BookInfoHeaderItem(
     val book: Book,
     val status: String,
     val progressLabel: String,
+    val progressCaption: String,
+    val progressChapter: String,
     val chapterProgress: Int,
+) : BookInfoItem
+
+internal data class BookInfoTocHeaderItem(
     val tocCount: Int,
     val tocCountLabel: String,
     val ascending: Boolean,
     val directoryAvailable: Boolean,
+    val showSectionLine: Boolean,
 ) : BookInfoItem
 
 internal data class BookInfoChapterItem(
@@ -59,6 +66,7 @@ internal class BookInfoAdapter(
 
     override fun getItemViewType(position: Int): Int = when (getItem(position)) {
         is BookInfoHeaderItem -> TYPE_HEADER
+        is BookInfoTocHeaderItem -> TYPE_TOC_HEADER
         is BookInfoChapterItem -> TYPE_CHAPTER
         is BookInfoStateItem -> TYPE_STATE
     }
@@ -67,6 +75,9 @@ internal class BookInfoAdapter(
         val inflater = LayoutInflater.from(parent.context)
         return when (viewType) {
             TYPE_HEADER -> HeaderHolder(ItemBookInfoHeaderBinding.inflate(inflater, parent, false))
+            TYPE_TOC_HEADER -> TocHeaderHolder(
+                ItemBookInfoTocHeaderBinding.inflate(inflater, parent, false)
+            )
             TYPE_CHAPTER -> ChapterHolder(ItemBookInfoChapterBinding.inflate(inflater, parent, false))
             else -> StateHolder(ItemBookInfoStateBinding.inflate(inflater, parent, false))
         }
@@ -75,6 +86,7 @@ internal class BookInfoAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (holder) {
             is HeaderHolder -> (getItem(position) as BookInfoHeaderItem).let(holder::bind)
+            is TocHeaderHolder -> (getItem(position) as BookInfoTocHeaderItem).let(holder::bind)
             is ChapterHolder -> (getItem(position) as BookInfoChapterItem).let(holder::bind)
             is StateHolder -> (getItem(position) as BookInfoStateItem).let(holder::bind)
         }
@@ -132,28 +144,11 @@ internal class BookInfoAdapter(
             )
             tvChapterProgress.setTextColor(palette.secondary)
 
-            tvSectionKicker.text = context.getString(R.string.book_info_contents_kicker)
-            tvSectionKicker.setTextColor(palette.secondary)
-            viewSectionLine.setBackgroundColor(palette.divider)
-            viewSectionDot.setBackgroundColor(palette.secondary)
-            tvTocTitle.text = context.getString(R.string.chapter_list)
-            tvTocTitle.setTextColor(palette.primary)
-            tvTocCount.text = item.tocCountLabel
-            tvTocCount.setTextColor(palette.secondary)
-            tvSort.text = context.getString(
-                if (item.ascending) R.string.book_info_order_asc else R.string.book_info_order_desc
-            )
-            tvSort.setTextColor(palette.primary)
-            tvSort.background = pressedBackground(
-                context, palette.surfaceRaised, palette.pressed, 28f, palette.divider
-            )
-            tvSort.visibility = if (item.directoryAvailable && item.tocCount > 0) {
-                View.VISIBLE
-            } else {
-                View.GONE
-            }
-
             cardCover.setOnClickListener { callback.onCoverClick() }
+            cardCover.setOnLongClickListener {
+                callback.onCoverLongClick()
+                true
+            }
             ivCover.setOnClickListener { callback.onCoverClick() }
             ivCover.setOnLongClickListener {
                 callback.onCoverLongClick()
@@ -163,6 +158,38 @@ internal class BookInfoAdapter(
             tvAuthor.setOnClickListener { callback.onAuthorClick() }
             tvChangeSource.setOnClickListener { callback.onChangeSource() }
             tvChangeGroup.setOnClickListener { callback.onChangeGroup() }
+        }
+    }
+
+    private inner class TocHeaderHolder(
+        private val binding: ItemBookInfoTocHeaderBinding,
+    ) : RecyclerView.ViewHolder(binding.root) {
+
+        fun bind(item: BookInfoTocHeaderItem) = binding.run {
+            val context = root.context
+            val density = context.resources.displayMetrics.density
+            viewSectionLine.visibility = if (item.showSectionLine) View.VISIBLE else View.GONE
+            viewSectionLine.setBackgroundColor(palette.divider)
+            root.setPadding(
+                root.paddingLeft,
+                if (item.showSectionLine) (30f * density).toInt() else 0,
+                root.paddingRight,
+                root.paddingBottom
+            )
+            tvTocTitle.text = context.getString(R.string.chapter_list)
+            tvTocTitle.setTextColor(palette.primary)
+            tvTocCount.text = item.tocCountLabel
+            tvTocCount.setTextColor(palette.secondary)
+            tvSort.text = context.getString(
+                if (item.ascending) R.string.book_info_order_asc else R.string.book_info_order_desc
+            )
+            tvSort.setTextColor(palette.primary)
+            tvSort.background = null
+            tvSort.visibility = if (item.directoryAvailable && item.tocCount > 0) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
             tvSort.setOnClickListener { callback.onSortToggle() }
         }
     }
@@ -250,11 +277,13 @@ internal class BookInfoAdapter(
         private const val TYPE_HEADER = 0
         private const val TYPE_CHAPTER = 1
         private const val TYPE_STATE = 2
+        private const val TYPE_TOC_HEADER = 3
 
         private val diffCallback = object : DiffUtil.ItemCallback<BookInfoItem>() {
             override fun areItemsTheSame(oldItem: BookInfoItem, newItem: BookInfoItem): Boolean {
                 return when {
                     oldItem is BookInfoHeaderItem && newItem is BookInfoHeaderItem -> true
+                    oldItem is BookInfoTocHeaderItem && newItem is BookInfoTocHeaderItem -> true
                     oldItem is BookInfoChapterItem && newItem is BookInfoChapterItem -> {
                         oldItem.chapter.bookUrl == newItem.chapter.bookUrl &&
                             oldItem.chapter.index == newItem.chapter.index &&

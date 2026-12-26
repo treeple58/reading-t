@@ -1,6 +1,6 @@
 <resources>
     <!--App-->
-    <string name="app_name">阅读</string>
+    <string name="app_name">阅读-T</string>
     <string name="app_name_a">阅读·A</string>
     <string name="receiving_shared_label">阅读·搜索</string>
     <string name="tip_perm_request_storage">阅读需要访问存储卡权限，请前往“设置”—“应用权限”，打开所需权限</string>
@@ -585,6 +585,16 @@
     <string name="group_manage">分组管理</string>
     <string name="group_select">分组选择</string>
     <string name="group_edit">编辑分组</string>
+    <string name="t_manage">T管理</string>
+    <string name="t_manage_summary">书脊和其他外观设置</string>
+    <string name="spine_settings">书脊</string>
+    <string name="spine_thin">细版书脊</string>
+    <string name="spine_thin_summary">开启为细版书脊，关闭为粗版书脊</string>
+    <string name="novelflow_settings">显示</string>
+    <string name="novelflow_title">NovelFlow封面流</string>
+    <string name="novelflow_summary">开启后横屏自动进入封面流，竖屏恢复原界面</string>
+    <string name="novelflow_all_books">全部书籍</string>
+    <string name="novelflow_detail">详情页</string>
     <string name="move_to_group">移入分组</string>
     <string name="add_group">添加分组</string>
     <string name="remove_group">移除分组</string>
@@ -683,6 +693,9 @@
     <string name="title_hide">隐藏</string>
     <string name="add_to_group">加入分组</string>
     <string name="save_image">保存图片</string>
+    <string name="save_cover">保存封面</string>
+    <string name="save_image_success">已保存到相册</string>
+    <string name="save_image_failed">保存失败：%1$s</string>
     <string name="no_default_path">没有默认路径</string>
     <string name="change_group">设置分组</string>
     <string name="view_toc">查看目录</string>
@@ -760,6 +773,11 @@
     <string name="restore_ignore_summary">恢复时忽略一些内容不恢复，方便不同手机配置不同</string>
     <string name="read_config">阅读界面设置</string>
     <string name="group_name">分组名称</string>
+    <string name="group_books_in_group">分组书籍（%1$d 本）</string>
+    <string name="group_books_add">添加</string>
+    <string name="group_book_remove">移出</string>
+    <string name="group_add_books">添加书籍</string>
+    <string name="group_no_books_to_add">没有可添加的书籍</string>
     <string name="note_content">备注内容</string>
     <string name="replace_enable_default_t">默认启用替换净化</string>
     <string name="replace_enable_default_s">新加入书架的书是否启用替换净化</string>
@@ -1238,7 +1256,6 @@
     <string name="book_info_detail_title">图书详情</string>
     <string name="book_info_untitled">未命名书籍</string>
     <string name="book_info_unknown_author">未知作者</string>
-    <string name="book_info_contents_kicker">02 / CONTENTS</string>
     <string name="book_info_chapter_progress">本章 %1$d%%</string>
     <string name="book_info_order_asc">正序</string>
     <string name="book_info_order_desc">倒序</string>
@@ -1246,6 +1263,7 @@
     <string name="book_info_last_read">上次阅读</string>
     <string name="book_info_progress_unread">尚未开始阅读</string>
     <string name="book_info_progress_read_to">读到 %1$s</string>
+    <string name="book_info_progress_read_to_prefix">读到</string>
     <string name="book_info_status_local">本地</string>
     <string name="book_info_status_online">在线</string>
     <string name="book_info_toc_count">%1$d卷 · %2$d项</string>
@@ -1257,15 +1275,26 @@
     <string name="book_art_title">自定义书脊和封面</string>
     <string name="book_art_cover_label">封面</string>
     <string name="book_art_spine_label">书脊</string>
+    <string name="book_art_spine_scale">书脊缩放</string>
+    <string name="book_art_spine_scale_value">%1$d%%</string>
+    <string name="book_art_spine_scale_summary">拖动可自由调整默认书脊和自定义书脊的宽度</string>
     <string name="book_art_pick_cover">选择封面图片</string>
     <string name="book_art_pick_spine">选择书脊图片</string>
     <string name="book_art_reset_cover">恢复默认封面</string>
+    <string name="book_art_simple_cover">改为简洁封面</string>
+    <string name="book_art_simple_cover_failed">生成简洁封面失败</string>
     <string name="book_art_reset_spine">恢复默认书脊</string>
     <string name="book_art_crop_cover">裁切封面</string>
     <string name="book_art_crop_spine">裁切书脊</string>
-    <string name="book_art_spine_tip">书脊自动添加文字，可以将封面发给豆包并使用“请为这个封面设计一个1:3.5的书脊，不要包含书名。”然后无水印保存。</string>
+    <string name="book_art_spine_tip">请注意：书脊不会自动添加文字，可以将封面发给豆包并使用“请为这个封面设计一个1:3.5的书脊，保留原有书名和作者。”指令生成对应书脊</string>
+    <string name="book_art_spine_tip_copy">点击复制</string>
+    <string name="book_art_spine_copy_prompt">请为这个封面设计一个1:3.5的书脊，保留原有书名和作者。</string>
     <string name="book_art_not_found">未找到书籍</string>
     <string name="book_art_crop_failed">图片裁切失败</string>
     <string name="book_art_save_failed">保存失败：%1$s</string>
+    <string name="shelf_custom_art_single">请只选择一本书</string>
     <string name="shelf_selected_count">已选 %1$d 本</string>
+    <string name="shelf_read_to">阅读到：%1$s</string>
+    <string name="shelf_chapter_number">第%1$d章 %2$s</string>
+    <string name="cover_flow_empty">书架是空的</string>
 </resources>

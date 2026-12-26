@@ -92,6 +92,24 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         menuInflater.inflate(R.menu.main_bookshelf, menu)
     }
 
+    /**
+     * NovelFlow 顶部右侧按钮复用书架原有的搜索和更多菜单。
+     */
+    fun openSearchActivity() {
+        startActivity<SearchActivity>()
+    }
+
+    fun showBookshelfMenu(anchor: View) {
+        val popup = androidx.appcompat.widget.PopupMenu(requireContext(), anchor)
+        onCompatCreateOptionsMenu(popup.menu)
+        popup.menu.findItem(R.id.menu_search)?.isVisible = false
+        popup.setOnMenuItemClickListener {
+            onCompatOptionsItemSelected(it)
+            true
+        }
+        popup.show()
+    }
+
     override fun onCompatOptionsItemSelected(item: MenuItem) {
         super.onCompatOptionsItemSelected(item)
         when (item.itemId) {

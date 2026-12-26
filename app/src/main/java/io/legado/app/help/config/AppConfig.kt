@@ -37,6 +37,11 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     var clickActionBC = appCtx.getPrefInt(PreferKey.clickActionBC, 1)
     var clickActionBR = appCtx.getPrefInt(PreferKey.clickActionBR, 1)
     var themeMode = appCtx.getPrefString(PreferKey.themeMode, "0")
+    val thinSpines: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.thinSpines, true)
+
+    val novelFlow: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.novelFlow, false)
     var useDefaultCover = appCtx.getPrefBoolean(PreferKey.useDefaultCover, false)
     var optimizeRender = CanvasRecorderFactory.isSupport
             && appCtx.getPrefBoolean(PreferKey.optimizeRender, false)

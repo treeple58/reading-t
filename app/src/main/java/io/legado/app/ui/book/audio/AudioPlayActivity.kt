@@ -221,7 +221,7 @@ class AudioPlayActivity :
                 withContext(IO) {
                     AudioPlay.book?.migrateTo(book, toc)
                     book.removeType(BookType.updateError)
-                    AudioPlay.book?.delete()
+                    AudioPlay.book?.delete(cleanArt = false)
                     appDb.bookDao.insert(book)
                 }
                 startActivityForBook(book)

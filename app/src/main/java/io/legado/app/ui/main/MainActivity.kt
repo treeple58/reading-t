@@ -2,13 +2,17 @@
 
 package io.legado.app.ui.main
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.MenuItem
+import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.core.view.get
+import androidx.core.view.isVisible
 import androidx.core.view.postDelayed
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
@@ -40,6 +44,7 @@ import io.legado.app.ui.main.bookshelf.style1.BookshelfFragment1
 import io.legado.app.ui.main.bookshelf.style2.BookshelfFragment2
 import io.legado.app.ui.main.bookshelf.style3.BookshelfFragment3
 import io.legado.app.ui.main.explore.ExploreFragment
+import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.main.my.MyFragment
 import io.legado.app.ui.main.rss.RssFragment
 import io.legado.app.ui.widget.dialog.TextDialog
@@ -51,6 +56,7 @@ import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.setNavigationBarColorAuto
 import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.showDialogFragment
+import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
@@ -70,6 +76,13 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
 
     override val binding by viewBinding(ActivityMainBinding::inflate)
     override val viewModel by viewModels<MainViewModel>()
+
+    override fun initTheme() {
+        super.initTheme()
+        window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
+        window.requestFeature(Window.FEATURE_CONTENT_TRANSITIONS)
+    }
+
     private val idBookshelf = 0
     private val idBookshelf1 = 11
     private val idBookshelf2 = 12
@@ -89,11 +102,17 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         TabFragmentPageAdapter(supportFragmentManager)
     }
     private var onUpBooksBadgeView: BadgeView? = null
+    private var novelFlowActive = false
+    private var novelFlowSuppressed = false
+    private var novelFlowSettingEnabled = AppConfig.novelFlow
+    private var pageBeforeNovelFlow = 0
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         upBottomMenu()
         initView()
+        initNovelFlow()
         upHomePage()
+        updateNovelFlowMode()
         onBackPressedDispatcher.addCallback(this) {
             if (pagePosition != 0) {
                 binding.viewPagerMain.currentItem = 0
@@ -115,6 +134,34 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val enabled = AppConfig.novelFlow
+        if (enabled != novelFlowSettingEnabled) {
+            novelFlowSettingEnabled = enabled
+            novelFlowSuppressed = false
+        }
+        updateNovelFlowMode()
+        if (novelFlowActive) {
+            binding.novelFlow.start(this)
+        }
+    }
+
+    override fun onPause() {
+        if (novelFlowActive) {
+            binding.novelFlow.stop()
+        }
+        super.onPause()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (newConfig.orientation == Configuration.ORIENTATION_PORTRAIT) {
+            novelFlowSuppressed = false
+        }
+        updateNovelFlowMode()
     }
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
@@ -204,6 +251,86 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             val height = windowInsets.navigationBarHeight
             view.bottomPadding = height
             windowInsets.inset(0, 0, 0, height)
+        }
+    }
+
+    private fun initNovelFlow() {
+        binding.novelFlow.onDiscoveryClick = {
+            navigateFromNovelFlowTo(idExplore)
+        }
+        binding.novelFlow.onRssClick = {
+            navigateFromNovelFlowTo(idRss)
+        }
+        binding.novelFlow.onMyClick = {
+            navigateFromNovelFlowTo(idMy)
+        }
+        binding.novelFlow.onSearchClick = {
+            (fragmentMap[getFragmentId(0)] as? BaseBookshelfFragment)?.openSearchActivity()
+                ?: startActivity<SearchActivity>()
+        }
+        binding.novelFlow.onMoreClick = { anchor ->
+            val fragment = fragmentMap[getFragmentId(0)] as? BaseBookshelfFragment
+            if (fragment != null) {
+                fragment.showBookshelfMenu(anchor)
+            } else {
+                binding.novelFlow.post {
+                    (fragmentMap[getFragmentId(0)] as? BaseBookshelfFragment)
+                        ?.showBookshelfMenu(anchor)
+                }
+            }
+        }
+    }
+
+    private fun updateNovelFlowMode() {
+        val landscape =
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val shouldShow = AppConfig.novelFlow && landscape && !novelFlowSuppressed
+        if (shouldShow && !novelFlowActive) {
+            activateNovelFlow()
+        } else if (!shouldShow && novelFlowActive) {
+            deactivateNovelFlow()
+        }
+    }
+
+    private fun navigateFromNovelFlowTo(tabId: Int) {
+        if (!novelFlowActive) return
+        val target = realPositions.indexOf(tabId)
+        if (target < 0) return
+        novelFlowSuppressed = true
+        deactivateNovelFlow(restorePage = false)
+        binding.viewPagerMain.setCurrentItem(target, false)
+    }
+
+    private fun activateNovelFlow() {
+        if (novelFlowActive) return
+        novelFlowActive = true
+        pageBeforeNovelFlow = binding.viewPagerMain.currentItem
+        binding.bottomNavigationView.isVisible = false
+        binding.viewPagerMain.visibility = View.INVISIBLE
+        binding.novelFlow.isVisible = true
+        if (binding.viewPagerMain.currentItem != 0) {
+            binding.viewPagerMain.setCurrentItem(0, false)
+        }
+        binding.novelFlow.start(this)
+    }
+
+    private fun deactivateNovelFlow(restorePage: Boolean = true) {
+        if (!novelFlowActive) return
+        novelFlowActive = false
+        binding.novelFlow.stop()
+        binding.novelFlow.isVisible = false
+        binding.bottomNavigationView.isVisible = true
+        binding.viewPagerMain.visibility = View.VISIBLE
+        val restore = pageBeforeNovelFlow
+        pageBeforeNovelFlow = 0
+        if (restorePage) {
+            val count = binding.viewPagerMain.adapter?.count ?: 0
+            if (count > 0) {
+                val target = restore.coerceIn(0, count - 1)
+                if (binding.viewPagerMain.currentItem != target) {
+                    binding.viewPagerMain.setCurrentItem(target, false)
+                }
+            }
         }
     }
 
@@ -393,6 +520,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         realPositions[index] = idMy
         bottomMenuCount = index + 1
         adapter.notifyDataSetChanged()
+        binding.novelFlow.refreshShortcuts()
     }
 
     private fun upHomePage() {
@@ -425,8 +553,16 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     private inner class PageChangeCallback : ViewPager.SimpleOnPageChangeListener() {
 
         override fun onPageSelected(position: Int) {
+            if (novelFlowActive && position != 0) {
+                binding.viewPagerMain.setCurrentItem(0, false)
+                return
+            }
             pagePosition = position
             binding.bottomNavigationView.menu[realPositions[position]].isChecked = true
+            if (position == 0) {
+                novelFlowSuppressed = false
+            }
+            updateNovelFlowMode()
         }
 
     }

@@ -16,6 +16,10 @@ internal data class ShelfPalette(
     val shelfHighlight: Int,
     val shelfShadow: Int,
     val coverEdge: Int,
+    val band: Int,
+    val bandInk: Int,
+    val bandHighlight: Int,
+    val bandEdge: Int,
     val spineColors: IntArray
 )
 
@@ -35,6 +39,10 @@ internal object ShelfPalettes {
         shelfHighlight = 0xFFFFFFFF.toInt(),
         shelfShadow = 0x55493D2C.toInt(),
         coverEdge = 0xFFD8CBBA.toInt(),
+        band = 0xFFD4BA8F.toInt(),
+        bandInk = 0xFF3A2D1C.toInt(),
+        bandHighlight = 0xFFF0DFBD.toInt(),
+        bandEdge = 0xFF9C8056.toInt(),
         spineColors = intArrayOf(
             0xFF5B6C7B.toInt(),
             0xFF4F6A5A.toInt(),
@@ -65,6 +73,10 @@ internal object ShelfPalettes {
         shelfHighlight = 0xFF554A3B.toInt(),
         shelfShadow = 0x99000000.toInt(),
         coverEdge = 0xFF2D2620.toInt(),
+        band = 0xFFCDB48B.toInt(),
+        bandInk = 0xFF3B2C1B.toInt(),
+        bandHighlight = 0xFFE7D5B2.toInt(),
+        bandEdge = 0xFF8E7650.toInt(),
         spineColors = intArrayOf(
             0xFF4D5D6B.toInt(),
             0xFF42584B.toInt(),
@@ -95,6 +107,10 @@ internal object ShelfPalettes {
         shelfHighlight = 0xFFFFFFFF.toInt(),
         shelfShadow = 0x33000000.toInt(),
         coverEdge = 0xFFBBBBBB.toInt(),
+        band = 0xFFE2E2E2.toInt(),
+        bandInk = 0xFF1A1A1A.toInt(),
+        bandHighlight = 0xFFFFFFFF.toInt(),
+        bandEdge = 0xFF9A9A9A.toInt(),
         spineColors = intArrayOf(
             0xFFD9D9D9.toInt(),
             0xFFBDBDBD.toInt(),

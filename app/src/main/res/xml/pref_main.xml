@@ -73,6 +73,13 @@
 
         <io.legado.app.lib.prefs.Preference
             android:icon="@drawable/ic_cfg_other"
+            android:key="tManage"
+            android:summary="@string/t_manage_summary"
+            android:title="@string/t_manage"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:icon="@drawable/ic_cfg_other"
             android:key="setting"
             android:summary="@string/other_setting_s"
             android:title="@string/other_setting"

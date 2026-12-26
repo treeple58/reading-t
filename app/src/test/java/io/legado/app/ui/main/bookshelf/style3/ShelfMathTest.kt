@@ -68,6 +68,7 @@ class ShelfMathTest {
         val key = ShelfMath.bookKey(book("name"))
         val jitter = ShelfMath.heightJitterDp(key)
         assertTrue(jitter in -4..4)
+        assertTrue(ShelfMath.spineWidthJitterDp(key) in -3..3)
         assertTrue(ShelfMath.tiltDegrees(key) in -1.5f..2.0f)
     }
 
