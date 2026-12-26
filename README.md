@@ -1,118 +1,114 @@
 # 阅读-T
 
-基于 CCSSNE/legado 的第三方改版，原项目为 Legado / 开源阅读。
+**专注于书架、封面浏览和图书详情体验的 Legado 定制版。**
 
-详细改动见 [功能差异](Feature-Differences.md)。
+[![最新版本](https://img.shields.io/github/v/release/treeple58/reading-t?style=flat-square)](https://github.com/treeple58/reading-t/releases/latest)
+[![许可证](https://img.shields.io/github/license/treeple58/reading-t?style=flat-square)](LICENSE)
+[![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/treeple58/reading-t/releases/latest)
 
-本项目不是 Legado 官方版本，原作者不为此改版提供支持。
+**[下载最新 APK](https://github.com/treeple58/reading-t/releases/latest/download/Reading-T-release.apk)** · **[全部版本](https://github.com/treeple58/reading-t/releases)** · **[完整功能清单](Feature-Differences.md)**
 
-# [English](English.md) [中文](README.md)
+## 界面预览
 
-[![icon_android](https://github.com/gedoor/gedoor.github.io/blob/master/static/img/legado/icon_android.png)](https://play.google.com/store/apps/details?id=io.legado.play.release)
-<a href="https://jb.gg/OpenSourceSupport" target="_blank">
-<img width="24" height="24" src="https://resources.jetbrains.com/storage/products/company/brand/logos/jb_beam.svg?_gl=1*135yekd*_ga*OTY4Mjg4NDYzLjE2Mzk0NTE3MzQ.*_ga_9J976DJZ68*MTY2OTE2MzM5Ny4xMy4wLjE2NjkxNjMzOTcuNjAuMC4w&_ga=2.257292110.451256242.1669085120-968288463.1639451734" alt="idea"/>
-</a>
+| 书脊书架 | NovelFlow 封面流 |
+| :---: | :---: |
+| ![书脊书架](docs/screenshots/bookshelf.jpg) | ![NovelFlow 封面流](docs/screenshots/novelflow.jpg) |
 
-<div align="center">
-<img width="125" height="125" src="https://github.com/gedoor/legado/raw/master/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="legado"/>  
-  
-Legado / 开源阅读
-<br>
-<a href="https://gedoor.github.io" target="_blank">gedoor.github.io</a> / <a href="https://www.legado.top/" target="_blank">legado.top</a>
-<br>
-Legado is a free and open source novel reader for Android.
-</div>
+| 图书详情页（竖屏） | 图书详情页（横屏双栏） |
+| :---: | :---: |
+| ![图书详情页（竖屏）](docs/screenshots/book-detail.jpg) | ![图书详情页（横屏双栏）](docs/screenshots/book-detail-landscape.jpg) |
 
-[![](https://img.shields.io/badge/-Contents:-696969.svg)](#contents) [![](https://img.shields.io/badge/-Function-F5F5F5.svg)](#Function-主要功能-) [![](https://img.shields.io/badge/-Community-F5F5F5.svg)](#Community-交流社区-) [![](https://img.shields.io/badge/-API-F5F5F5.svg)](#API-) [![](https://img.shields.io/badge/-Other-F5F5F5.svg)](#Other-其他-) [![](https://img.shields.io/badge/-Grateful-F5F5F5.svg)](#Grateful-感谢-) [![](https://img.shields.io/badge/-Interface-F5F5F5.svg)](#Interface-界面-)
+## 功能
 
->新用户？
->
->软件不提供内容，需要您自己手动添加，例如导入书源等。
->看看 [官方帮助文档](https://www.yuque.com/legado/wiki)，也许里面就有你要的答案。
+### 书脊书架
 
-# Function-主要功能 [![](https://img.shields.io/badge/-Function-F5F5F5.svg)](#Function-主要功能-)
-[English](English.md)
+- 书架以实体书脊、木板和书堆的形式呈现，支持分组标签、书挡和分组书堆。
+- 顶部提供“继续阅读”卡片，包含封面、书名、作者、当前章节、进度和继续阅读按钮。
+- 书脊宽度、高度、倾斜角度和颜色根据书名生成，并带有未读圆点、选中高亮、侧边高光和阴影。
+- 可在 `T管理 → 书脊 → 细版书脊` 切换宽/细两种书脊。
+- 支持夜间、日间和墨水屏主题配色。
 
-<details><summary>中文</summary>
-1.自定义书源，自己设置规则，抓取网页数据，规则简单易懂，软件内有规则说明。<br>
-2.列表书架，网格书架自由切换。<br>
-3.书源规则支持搜索及发现，所有找书看书功能全部自定义，找书更方便。<br>
-4.订阅内容,可以订阅想看的任何内容,看你想看<br>
-5.支持替换净化，去除广告替换内容很方便。<br>
-6.支持本地TXT、EPUB阅读，手动浏览，智能扫描。<br>
-7.支持高度自定义阅读界面，切换字体、颜色、背景、行距、段距、加粗、简繁转换等。<br>
-8.支持多种翻页模式，覆盖、仿真、滑动、滚动等。<br>
-9.软件开源，持续优化，无广告。
-</details>
+### NovelFlow 封面流
 
-<a href="#readme">
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
-</a>
+- 开启路径：`T管理 → 显示 → NovelFlow封面流`。
+- 横屏自动进入封面流，竖屏自动恢复普通界面；封面流内隐藏底部导航栏。
+- 左上角为“发现 / 订阅 / 我的”，中间为当前分组（默认“全部书籍”），右上角为搜索和更多菜单。
+- 封面横向排列，中间封面放大，两侧缩小；中间封面下方显示渐隐镜像倒影。
+- 点击中间封面直接进入阅读；点击两侧封面将其移到中间；点击“详情页”进入图书详情。
+- 显示当前分组、阅读进度、书名和作者，并支持按分组筛选。
+- 顶部入口可跳转到对应主页面；回到书架页或切换方向后恢复自动进入封面流。
 
-# Community-交流社区 [![](https://img.shields.io/badge/-Community-F5F5F5.svg)](#Community-交流社区-)
+### 自定义书脊和封面
 
-#### Telegram
-[![Telegram-group](https://img.shields.io/badge/Telegram-%E7%BE%A4%E7%BB%84-blue)](https://t.me/yueduguanfang) [![Telegram-channel](https://img.shields.io/badge/Telegram-%E9%A2%91%E9%81%93-blue)](https://t.me/legado_channels)
+- 从图书详情菜单或书架多选的单本书菜单进入。
+- 封面支持 5:7 裁切，书脊支持 1:3.5 裁切；支持实时预览和恢复默认。
+- 书脊宽度支持 50%～150% 缩放。
+- 提供“复制书脊生成提示词”，方便根据封面生成配套书脊。
+- 支持“改为简洁封面”：按当前默认书脊配色、书名和作者生成横排书名简洁封面。
+- 自定义封面和书脊在换源后保留，删除书籍时自动清理对应文件。
 
-#### Discord
-[![Discord](https://img.shields.io/discord/560731361414086666?color=%235865f2&label=Discord)](https://discord.gg/VtUfRyzRXn)
+### 图书详情页
 
-#### Other
-https://www.yuque.com/legado/wiki/community
+- 竖屏为单栏布局；横屏为左右等宽两页。
+- 横屏左页：大封面、书名、作者、来源、换源、设置分组、阅读进度，以及底部的阅读和删除书籍。
+- 横屏右页：目录，保留卷/章数量、当前章节标记和加载/空/错误/重试状态。
+- 目录排序改为纯文字显示；横屏右页目录不显示顶部分隔线。
+- 封面点击可查看大图并支持保存到相册，长按可更换封面来源。
 
-<a href="#readme">
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
-</a>
+### 主题
 
-# API [![](https://img.shields.io/badge/-API-F5F5F5.svg)](#API-)
-* 阅读3.0 提供了2种方式的API：`Web方式`和`Content Provider方式`。您可以在[这里](api.md)根据需要自行调用。 
-* 可通过url唤起阅读进行一键导入,url格式: legado://import/{path}?src={url}
-* path类型: bookSource,rssSource,replaceRule,textTocRule,httpTTS,theme,readConfig,dictRule,[addToBookshelf](/app/src/main/java/io/legado/app/ui/association/AddToBookshelfDialog.kt)
-* path类型解释: 书源,订阅源,替换规则,本地txt小说目录规则,在线朗读引擎,主题,阅读排版,添加到书架
+- 全新安装默认显示白天主题。
+- 默认日间配色：主色调 `#795548`、强调色 `#340D0C`、背景色 `#F5F5F5`、底部操作栏 `#EEEEEE`。
+- 默认夜间配色：主色调 `#13191B`、强调色 `#FBECE8`、背景色 `#212121`、底部操作栏 `#303030`。
+- 已有用户保存的主题设置优先于新默认值；可在“我的 → 主题设置”中调整。
 
-<a href="#readme">
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
-</a>
+### 分组与批量管理
 
-# Other-其他 [![](https://img.shields.io/badge/-Other-F5F5F5.svg)](#Other-其他-)
-##### 免责声明
-https://gedoor.github.io/Disclaimer
+- 分组编辑弹窗直接列出组内书籍，支持添加、移除和从书架选择书籍。
+- 分组选择支持单选，也支持只显示启用中的分组。
+- 书脊书架支持多选：批量改分组、批量删除，以及单本进入自定义书脊和封面。
 
-##### 阅读3.0
-* [书源规则](https://mgz0227.github.io/The-tutorial-of-Legado/)
-* [更新日志](/app/src/main/assets/updateLog.md)
-* [帮助文档](/app/src/main/assets/web/help/md/appHelp.md)
-* [web端书架](https://github.com/gedoor/legado_web_bookshelf)
-* [web端源编辑](https://github.com/gedoor/legado_web_source_editor)
+### 主界面与图片保存
 
-<a href="#readme">
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
-</a>
+- 发现、订阅页的搜索入口收进标题栏菜单，搜索框自适应可用宽度。
+- 底部导航栏和系统导航栏颜色统一跟随主题色。
+- 图片查看器支持将图片保存到相册的 `Pictures/阅读` 目录。
+- 设置中新增 `T管理`，集中放置 `NovelFlow封面流` 和 `细版书脊` 开关。
 
-# Grateful-感谢 [![](https://img.shields.io/badge/-Grateful-F5F5F5.svg)](#Grateful-感谢-)
-> * org.jsoup:jsoup
-> * cn.wanghaomiao:JsoupXpath
-> * com.jayway.jsonpath:json-path
-> * com.github.gedoor:rhino-android
-> * com.squareup.okhttp3:okhttp
-> * com.github.bumptech.glide:glide
-> * org.nanohttpd:nanohttpd
-> * org.nanohttpd:nanohttpd-websocket
-> * cn.bingoogolapple:bga-qrcode-zxing
-> * com.jaredrummler:colorpicker
-> * org.apache.commons:commons-text
-> * io.noties.markwon:core
-> * io.noties.markwon:image-glide
-> * com.hankcs:hanlp
-> * com.positiondev.epublib:epublib-core
-<a href="#readme">
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
-</a>
+## 下载与安装
 
-# Interface-界面 [![](https://img.shields.io/badge/-Interface-F5F5F5.svg)](#Interface-界面-)
-<img src="https://github.com/gedoor/gedoor.github.io/blob/master/static/img/legado/%E9%98%85%E8%AF%BB%E7%AE%80%E4%BB%8B1.jpg" width="270"><img src="https://github.com/gedoor/gedoor.github.io/blob/master/static/img/legado/%E9%98%85%E8%AF%BB%E7%AE%80%E4%BB%8B2.jpg" width="270"><img src="https://github.com/gedoor/gedoor.github.io/blob/master/static/img/legado/%E9%98%85%E8%AF%BB%E7%AE%80%E4%BB%8B3.jpg" width="270">
-<img src="https://github.com/gedoor/gedoor.github.io/blob/master/static/img/legado/%E9%98%85%E8%AF%BB%E7%AE%80%E4%BB%8B4.jpg" width="270"><img src="https://github.com/gedoor/gedoor.github.io/blob/master/static/img/legado/%E9%98%85%E8%AF%BB%E7%AE%80%E4%BB%8B5.jpg" width="270"><img src="https://github.com/gedoor/gedoor.github.io/blob/master/static/img/legado/%E9%98%85%E8%AF%BB%E7%AE%80%E4%BB%8B6.jpg" width="270">
+从 [Releases](https://github.com/treeple58/reading-t/releases) 下载最新版：
 
-<a href="#readme">
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
-</a>
+- 包名：`io.legado.app.release`
+- Android 5.0+
+- 首次安装默认显示白天主题
+- 后续更新请使用同一签名版本覆盖安装，以保留本地数据
+
+如果设备上已经安装了其他签名的同包名版本，需要先备份数据再处理安装冲突。阅读-T 不提供书源或正文内容，书源、订阅源等内容需要自行导入。
+
+## 构建
+
+环境要求：JDK 17、Android SDK。
+
+```bash
+git clone https://github.com/treeple58/reading-t.git
+cd reading-t
+./gradlew :app:assembleAppDebug
+```
+
+Release 签名可在本机 Gradle 配置中设置以下属性，然后执行 `:app:assembleAppRelease`：
+
+```properties
+RELEASE_STORE_FILE=
+RELEASE_STORE_PASSWORD=
+RELEASE_KEY_ALIAS=
+RELEASE_KEY_PASSWORD=
+```
+
+不要把 keystore 或签名密码提交到仓库。
+
+## 来源与许可
+
+阅读-T 基于 [Legado / 开源阅读](https://github.com/gedoor/legado) 修改，是第三方非官方版本；基础阅读能力沿用上游。本项目遵循 **GNU GPL v3**，许可证见 [LICENSE](LICENSE)。第三方组件 uCrop 的 Apache-2.0 声明见 [app/src/main/assets/LICENSE.md](app/src/main/assets/LICENSE.md)。
+
+原项目作者及贡献者不为此改版提供支持。问题反馈请使用 [Issues](https://github.com/treeple58/reading-t/issues)。
