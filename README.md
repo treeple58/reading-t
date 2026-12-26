@@ -2,7 +2,7 @@
 
 基于 CCSSNE/legado 的第三方改版，原项目为 Legado / 开源阅读。
 
-详细改动见 [功能与原版差异](功能与原版差异.md)。
+详细改动见 [功能差异](Feature-Differences.md)。
 
 本项目不是 Legado 官方版本，原作者不为此改版提供支持。
 
